@@ -57,7 +57,7 @@ function FooterClock() {
   }, []);
   const p = (n: number) => String(n).padStart(2, "0");
   return (
-    <div className="absolute" style={{ left: 372, top: 912 }}>
+    <div className="absolute" style={{ left: 436, top: 912 }}>
       <p className="m-0 text-[12px] font-medium uppercase tracking-[0.18em] text-[#8b93b8]">
         Local time
       </p>
@@ -98,7 +98,7 @@ function EditionStatusPill() {
 
   const cls =
     "pointer-events-auto absolute flex max-w-[220px] items-center gap-2 truncate rounded-full border border-white/10 bg-white/[0.04] px-3.5 py-2 text-[13px] font-medium backdrop-blur-sm transition-colors";
-  const style = { left: 540, top: 924 } as const;
+  const style = { left: 606, top: 924 } as const;
 
   if (!runState.running && inReview.length > 0) {
     return (
@@ -243,14 +243,13 @@ export default function FooterBar() {
         width={743}
         height={511}
         className="foot-badge absolute"
-        style={{ left: 16, top: 902, width: 148, height: "auto", filter: "drop-shadow(0 2px 8px rgba(255,209,140,0.35))" }}
+        style={{ left: 30, top: 916, width: 116, height: "auto", filter: "drop-shadow(0 2px 8px rgba(255,209,140,0.35))" }}
         unoptimized
       />
 
-      <Image src="/ui/leaf.png" alt="" width={36} height={34} className="foot-leaf absolute" style={{ left: 172, top: 920 }} unoptimized />
       <p
         className="absolute m-0"
-        style={{ left: 216, top: 912, fontFamily: SERIF, fontStyle: "italic", fontSize: 15.5, lineHeight: "21px", color: "#c3c9e2" }}
+        style={{ left: 164, top: 914, whiteSpace: "nowrap", fontFamily: SERIF, fontStyle: "italic", fontSize: 15.5, lineHeight: "21px", color: "#c3c9e2" }}
       >
         A curious newsroom<br />for a brighter tomorrow.
       </p>
@@ -258,9 +257,10 @@ export default function FooterBar() {
         data-testid="footer-credit"
         className="absolute m-0 flex items-center justify-center gap-1.5 rounded-full"
         style={{
-          left: 172,
-          top: 962,
-          width: 188,
+          left: 164,
+          top: 960,
+          width: 238,
+          whiteSpace: "nowrap",
           height: 34,
           fontSize: 13,
           letterSpacing: "0.03em",
