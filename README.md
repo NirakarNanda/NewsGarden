@@ -188,3 +188,7 @@ docs/        api.md · architecture.md · setup.md
 
 `.github/workflows/ci.yml` runs on push/PR: `npm ci` → typecheck → lint →
 tests → production builds. No secrets or `.env` files needed.
+
+## License
+
+MIT © 2026 [Nirakar Nanda](https://github.com/NirakarNanda). See [LICENSE](./LICENSE).

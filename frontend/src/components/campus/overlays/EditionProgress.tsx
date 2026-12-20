@@ -76,16 +76,24 @@ export default function EditionProgress() {
   };
 
   // Entrance: bar fills, rows slide in, checks pop, current stage pulses.
+  // Runs once an edition exists: with no edition the targets are not
+  // rendered, and animating missing selectors only spams GSAP warnings.
+  const editionId = ed?.editionId;
   useEffect(() => {
-    if (!motionOK()) return;
+    if (!motionOK() || !editionId || !root.current) return;
     const ctx = gsap.context(() => {
-      gsap.from(".bar-fill", { scaleX: 0, transformOrigin: "left center", duration: 1.2, delay: 0.9, ease: "power3.out" });
-      gsap.from(".stage-row", { x: -12, opacity: 0, stagger: 0.08, delay: 1, duration: 0.45, ease: "power2.out" });
-      gsap.from(".stage-check", { scale: 0, rotation: -90, stagger: 0.14, delay: 1.3, duration: 0.5, ease: "back.out(2.4)" });
-      gsap.fromTo(".stage-ring", { scale: 1, opacity: 0.7 }, { scale: 1.9, opacity: 0, duration: 1.4, repeat: -1, ease: "power1.out" });
+      const q = gsap.utils.selector(root);
+      if (q(".bar-fill").length)
+        gsap.from(".bar-fill", { scaleX: 0, transformOrigin: "left center", duration: 1.2, delay: 0.9, ease: "power3.out" });
+      if (q(".stage-row").length)
+        gsap.from(".stage-row", { x: -12, opacity: 0, stagger: 0.08, delay: 1, duration: 0.45, ease: "power2.out" });
+      if (q(".stage-check").length)
+        gsap.from(".stage-check", { scale: 0, rotation: -90, stagger: 0.14, delay: 1.3, duration: 0.5, ease: "back.out(2.4)" });
+      if (q(".stage-ring").length)
+        gsap.fromTo(".stage-ring", { scale: 1, opacity: 0.7 }, { scale: 1.9, opacity: 0, duration: 1.4, repeat: -1, ease: "power1.out" });
     }, root);
     return () => ctx.revert();
-  }, []);
+  }, [editionId]);
 
   return (
     <section

@@ -259,6 +259,13 @@ export default function FooterBar() {
       >
         A curious newsroom<br />for a brighter tomorrow.
       </p>
+      <p
+        data-testid="footer-credit"
+        className="absolute m-0"
+        style={{ left: 136, top: 972, fontSize: 12.5, letterSpacing: "0.04em", color: "#8b93b8" }}
+      >
+        Developed by <span style={{ color: "#c3c9e2", fontWeight: 600 }}>Nirakar Nanda</span>
+      </p>
 
       <FooterClock />
       <EditionStatusPill />
