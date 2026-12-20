@@ -236,35 +236,41 @@ export default function FooterBar() {
         }}
       />
 
-      {/* Brand monogram */}
-      <div
-        className="foot-badge absolute grid place-items-center rounded-full"
-        style={{
-          left: 28,
-          top: 921,
-          width: 52,
-          height: 52,
-          background: "radial-gradient(circle at 35% 30%, #1e2942, #0d1322 75%)",
-          border: "1.5px solid rgba(255,209,140,0.45)",
-          boxShadow: "0 2px 10px rgba(0,0,0,0.45), inset 0 1px 0 rgba(255,255,255,0.08)",
-        }}
-      >
-        <span style={{ fontFamily: SERIF, fontSize: 28, color: "#ffd9a0", lineHeight: 1 }}>N</span>
-      </div>
+      {/* Developer's signature (background removed, gold ink) */}
+      <Image
+        src="/ui/signature.svg"
+        alt="Signature of Nirakar Nanda"
+        width={743}
+        height={511}
+        className="foot-badge absolute"
+        style={{ left: 16, top: 902, width: 148, height: "auto", filter: "drop-shadow(0 2px 8px rgba(255,209,140,0.35))" }}
+        unoptimized
+      />
 
-      <Image src="/ui/leaf.png" alt="" width={36} height={34} className="foot-leaf absolute" style={{ left: 92, top: 933 }} unoptimized />
+      <Image src="/ui/leaf.png" alt="" width={36} height={34} className="foot-leaf absolute" style={{ left: 172, top: 920 }} unoptimized />
       <p
         className="absolute m-0"
-        style={{ left: 136, top: 924, fontFamily: SERIF, fontStyle: "italic", fontSize: 15.5, lineHeight: "21px", color: "#c3c9e2" }}
+        style={{ left: 216, top: 912, fontFamily: SERIF, fontStyle: "italic", fontSize: 15.5, lineHeight: "21px", color: "#c3c9e2" }}
       >
         A curious newsroom<br />for a brighter tomorrow.
       </p>
       <p
         data-testid="footer-credit"
-        className="absolute m-0"
-        style={{ left: 136, top: 972, fontSize: 12.5, letterSpacing: "0.04em", color: "#8b93b8" }}
+        className="absolute m-0 flex items-center justify-center gap-1.5 rounded-full"
+        style={{
+          left: 172,
+          top: 962,
+          width: 188,
+          height: 34,
+          fontSize: 13,
+          letterSpacing: "0.03em",
+          color: "#a9b4d8",
+          background: "linear-gradient(90deg, rgba(255,209,140,0.16), rgba(138,210,153,0.12))",
+          border: "1px solid rgba(255,209,140,0.45)",
+          boxShadow: "0 0 18px rgba(255,209,140,0.18)",
+        }}
       >
-        Developed by <span style={{ color: "#c3c9e2", fontWeight: 600 }}>Nirakar Nanda</span>
+        Developed by <span style={{ color: "#ffd9a0", fontWeight: 700 }}>Nirakar Nanda</span>
       </p>
 
       <FooterClock />

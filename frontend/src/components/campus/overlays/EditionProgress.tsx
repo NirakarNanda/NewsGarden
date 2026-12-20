@@ -175,17 +175,15 @@ export default function EditionProgress() {
       )}
 
       {needsKey && (
-        <div
-          className="absolute z-10 rounded-[12px] border border-white/10 bg-[#10162b] p-3 shadow-[0_10px_30px_rgba(0,0,0,0.5)]"
-          style={{ right: 12, top: 148, width: 220 }}
-        >
+        <div className="mt-2 rounded-[12px] border border-amber-300/25 bg-[#10162b] p-3">
           <p className="m-0 text-[12px] leading-4 text-[#c9cfe8]">
-            The backend requires an approval key.
+            Approval key required — the API_KEY from your Render backend env. Only you can start runs or approve editions.
           </p>
           <input
             type="password"
             value={keyInput}
             onChange={(e) => setKeyInput(e.target.value)}
+            onKeyDown={(e) => { if (e.key === "Enter" && keyInput.trim()) void handleSaveKey(); }}
             placeholder="Approval key"
             autoComplete="off"
             className="mt-2 w-full rounded-lg border border-white/10 bg-[#0b0f1a] p-2 text-[12px] text-[#e6e9ff] placeholder:text-[#8f97b8]/60 focus:border-[#ffd18a]/50 focus:outline-none"
