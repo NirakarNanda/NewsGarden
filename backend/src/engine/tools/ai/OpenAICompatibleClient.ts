@@ -1,6 +1,7 @@
 import type { AIClient } from "./AIClient.js";
 
 import { fetchTextWithTimeout } from "../../utils/fetchWithTimeout.js";
+import { currentAiKey } from "../../../utils/aiKeyContext.js";
 
 interface ChatCompletionsResponse {
   choices?: Array<{
@@ -41,7 +42,7 @@ export class OpenAICompatibleClient implements AIClient {
   }
 
   private apiKey(): string {
-    const key = process.env.AI_API_KEY?.trim();
+    const key = currentAiKey() ?? process.env.AI_API_KEY?.trim();
 
     if (!key) {
       throw new Error("AI_API_KEY is not set " + "(required when AI_PROVIDER=openai)");

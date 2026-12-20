@@ -6,7 +6,7 @@ import { ArrowRight, Check, Play } from "lucide-react";
 import { useEdition } from "@/features/editions/useEdition";
 import { useEditionRun } from "@/features/editions/useEditionRun";
 import { useInReviewEditions } from "@/features/editions/useInReviewEditions";
-import { saveApprovalKey } from "@/lib/approvalKey";
+import { loadAiApiKey, saveAiApiKey, saveApprovalKey } from "@/lib/approvalKey";
 import { EDITION_STAGES } from "@/lib/constants";
 import { gsap } from "@/lib/gsap";
 import { motionOK } from "@/lib/motion";
@@ -40,6 +40,7 @@ export default function EditionProgress() {
   const { runState, starting, startRun } = useEditionRun();
   const [needsKey, setNeedsKey] = useState(false);
   const [keyInput, setKeyInput] = useState("");
+  const [aiKeyInput, setAiKeyInput] = useState("");
   const [runNote, setRunNote] = useState("");
 
   const busy = starting || runState.running;
@@ -66,7 +67,9 @@ export default function EditionProgress() {
 
   const handleSaveKey = async () => {
     saveApprovalKey(keyInput.trim());
+    saveAiApiKey(aiKeyInput.trim());
     setKeyInput("");
+    setAiKeyInput("");
     setNeedsKey(false);
     const result = await startRun();
     if (result === "started") setRunNote("Edition run started.");
@@ -200,6 +203,17 @@ export default function EditionProgress() {
             placeholder="Approval key"
             autoComplete="off"
             className="mt-2 w-full rounded-lg border border-white/10 bg-[#0b0f1a] p-2 text-[12px] text-[#e6e9ff] placeholder:text-[#8f97b8]/60 focus:border-[#ffd18a]/50 focus:outline-none"
+          />
+          <label className="mt-3 block text-[11px] leading-4 text-[#8f97b8]">
+            Your AI API key <span className="text-[#8f97b8]/70">(optional — bring your own free Groq key, used only for your run, never stored on the server)</span>
+          </label>
+          <input
+            type="password"
+            value={aiKeyInput}
+            onChange={(e) => setAiKeyInput(e.target.value)}
+            placeholder={loadAiApiKey() ? "AI key saved for this tab — paste to replace" : "gsk_… (free at console.groq.com/keys)"}
+            autoComplete="off"
+            className="mt-1 w-full rounded-lg border border-white/10 bg-[#0b0f1a] p-2 text-[12px] text-[#e6e9ff] placeholder:text-[#8f97b8]/60 focus:border-[#ffd18a]/50 focus:outline-none"
           />
           <div className="mt-2 flex justify-end gap-2">
             <button

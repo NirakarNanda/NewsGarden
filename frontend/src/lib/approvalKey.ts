@@ -10,6 +10,7 @@
  */
 
 const STORAGE_KEY = "newsgarden.approvalKey";
+const AI_KEY_STORAGE = "newsgarden.aiApiKey";
 
 export function loadApprovalKey(): string {
   if (typeof window === "undefined") return "";
@@ -22,6 +23,21 @@ export function saveApprovalKey(value: string): void {
   else window.sessionStorage.removeItem(STORAGE_KEY);
 }
 
+export function loadAiApiKey(): string {
+  if (typeof window === "undefined") return "";
+  return window.sessionStorage.getItem(AI_KEY_STORAGE) ?? "";
+}
+
+export function saveAiApiKey(value: string): void {
+  if (typeof window === "undefined") return;
+  if (value) window.sessionStorage.setItem(AI_KEY_STORAGE, value);
+  else window.sessionStorage.removeItem(AI_KEY_STORAGE);
+}
+
 export function authHeaders(key: string): Record<string, string> | undefined {
-  return key ? { "x-api-key": key } : undefined;
+  const headers: Record<string, string> = {};
+  if (key) headers["x-api-key"] = key;
+  const aiKey = loadAiApiKey();
+  if (aiKey) headers["x-ai-api-key"] = aiKey;
+  return Object.keys(headers).length ? headers : undefined;
 }

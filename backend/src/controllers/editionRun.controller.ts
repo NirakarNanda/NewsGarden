@@ -6,6 +6,7 @@ import {
 } from "../services/editionRun.service.js";
 
 import { logger } from "../utils/logger.js";
+import { runWithAiKey } from "../utils/aiKeyContext.js";
 
 /*
  * GET /api/editions/run — current on-demand run state.
@@ -42,11 +43,15 @@ export async function runEdition(
     mode?: "quick";
   };
 
-  const { accepted, state } = await startEditionRun({
-    maxArticles: body.maxArticles,
-    articlesPerPage: body.articlesPerPage,
-    mode: body.mode,
-  });
+  const { accepted, state } = await runWithAiKey(
+    req.header("x-ai-api-key"),
+    () =>
+      startEditionRun({
+        maxArticles: body.maxArticles,
+        articlesPerPage: body.articlesPerPage,
+        mode: body.mode,
+      })
+  );
 
   if (!accepted) {
 
