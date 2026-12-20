@@ -44,7 +44,7 @@ export const env = {
   // Optional. When set, mutating API routes require a
   // matching `x-api-key` header. When unset, they pass through.
   apiKey:
-    process.env.API_KEY || "",
+    (process.env.API_KEY || "").trim(),
 
   // When true, kick off an edition build once the
   // server finishes starting.
