@@ -8,6 +8,7 @@ import {
 } from "../engine/brain/EditionManager.js";
 
 import { eventBus } from "../engine/events/EventBus.js";
+import { Edition } from "../models/Edition.js";
 
 export type EditionRunStatus =
   | "running"
@@ -203,4 +204,22 @@ export async function startEditionRun(
     accepted: true,
     state: getEditionRunState(),
   };
+}
+
+/**
+ * Startup recovery: a deploy/restart mid-run orphans the edition in
+ * draft/in-progress with nobody building it (UI stuck on "collecting").
+ * Mark those failed so the user can simply run again.
+ */
+export async function recoverInterruptedEditions(): Promise<number> {
+  const result = await Edition.updateMany(
+    { status: { $in: ["draft", "in-progress"] } },
+    {
+      $set: {
+        status: "failed",
+        failureReason: "Interrupted by a server restart/deploy. Run the edition again.",
+      },
+    }
+  );
+  return result.modifiedCount;
 }

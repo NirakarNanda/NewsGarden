@@ -35,6 +35,7 @@ import {
 import {
   startEditionRun,
   cancelEditionRun,
+  recoverInterruptedEditions,
 } from "./services/editionRun.service.js";
 
 import {
@@ -169,6 +170,17 @@ async function startServer(): Promise<void> {
      * approval record existed get a pending approval now, so
      * the human gate keeps working. Never blocks startup.
      */
+    try {
+      const recovered = await recoverInterruptedEditions();
+      if (recovered > 0) {
+        logger.info(`Marked ${recovered} interrupted edition(s) as failed.`);
+      }
+    } catch (error) {
+      logger.warn(
+        `Interrupted-edition recovery failed: ${error instanceof Error ? error.message : error}`
+      );
+    }
+
     try {
 
       const backfilled =
