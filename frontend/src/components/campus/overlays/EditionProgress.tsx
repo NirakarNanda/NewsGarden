@@ -177,7 +177,20 @@ export default function EditionProgress() {
       {needsKey && (
         <div className="mt-2 rounded-[12px] border border-amber-300/25 bg-[#10162b] p-3">
           <p className="m-0 text-[12px] leading-4 text-[#c9cfe8]">
-            Approval key required — the API_KEY from your Render backend env. Only you can start runs or approve editions.
+            <span className="font-semibold text-amber-200">Approval key required.</span> Use the
+            owner key you set as <code className="text-amber-100">API_KEY</code> in your backend
+            environment (Render → Environment) — it keeps random visitors from starting runs or
+            approving editions. Self-hosting? Set <code className="text-amber-100">API_KEY</code>{" "}
+            to any secret you invent, and get a free AI key at{" "}
+            <a
+              href="https://console.groq.com/keys"
+              target="_blank"
+              rel="noreferrer"
+              className="text-sky-300 underline decoration-sky-300/40 underline-offset-2 hover:text-sky-200"
+            >
+              console.groq.com/keys
+            </a>{" "}
+            for <code className="text-amber-100">AI_API_KEY</code>.
           </p>
           <input
             type="password"
