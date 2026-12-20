@@ -82,7 +82,7 @@ export default function EditionProgress() {
   useEffect(() => {
     if (!motionOK() || !editionId || !root.current) return;
     const ctx = gsap.context(() => {
-      const q = gsap.utils.selector(root);
+      const q = gsap.utils.selector(root.current);
       if (q(".bar-fill").length)
         gsap.from(".bar-fill", { scaleX: 0, transformOrigin: "left center", duration: 1.2, delay: 0.9, ease: "power3.out" });
       if (q(".stage-row").length)
