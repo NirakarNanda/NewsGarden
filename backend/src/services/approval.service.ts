@@ -117,8 +117,35 @@ export async function requestApproval(
     return toApprovalRecord(existing);
   }
 
-  const created =
-    await createPendingApproval(editionId, decidedBy);
+  let created;
+  try {
+
+    created =
+      await createPendingApproval(editionId, decidedBy);
+
+  } catch (error) {
+
+    // Lost a race against the one-pending unique index: return
+    // the winner's record instead of failing.
+    if (
+      typeof error === "object" &&
+      error !== null &&
+      (error as { code?: number }).code === 11000
+    ) {
+
+      const winner = await Approval.findOne({
+        editionId,
+        status: "pending",
+      }).lean();
+
+      if (winner) {
+
+        return toApprovalRecord(winner);
+      }
+    }
+
+    throw error;
+  }
 
   await setEditionStatus(editionId, "in-review");
 
@@ -267,21 +294,6 @@ export async function publishEdition(
   decidedBy?: string
 ): Promise<Edition> {
 
-  const approved = await Approval.findOne({
-    editionId,
-
-    status: "approved",
-  })
-    .sort({ decidedAt: -1 })
-    .lean();
-
-  if (!approved) {
-
-    throw AppError.forbidden(
-      "Edition must be approved before publishing"
-    );
-  }
-
   const edition = await findEditionById(editionId);
 
   if (!edition) {
@@ -290,6 +302,41 @@ export async function publishEdition(
       `Edition not found: ${editionId}`
     );
   }
+
+  if (edition.status === "published") {
+
+    throw AppError.conflict(
+      "Edition is already published"
+    );
+  }
+
+  // The LATEST approval decision must be "approved". An older
+  // approval must not publish an edition that was sent back for
+  // revision and re-submitted (new pending record) since.
+  const latest = await Approval.findOne({
+    editionId,
+  })
+    .sort({ createdAt: -1 })
+    .lean();
+
+  if (!latest || latest.status !== "approved") {
+
+    throw AppError.forbidden(
+      "Edition must be approved before publishing"
+    );
+  }
+
+  if (
+    edition.status !== "approved" &&
+    edition.status !== "compiled"
+  ) {
+
+    throw AppError.forbidden(
+      "Edition must be approved before publishing"
+    );
+  }
+
+  const approved = latest;
 
   // One batched update for every article on the edition.
   await Article.updateMany(
@@ -334,6 +381,13 @@ async function decideOnEdition(
 
     throw AppError.notFound(
       `Edition not found: ${editionId}`
+    );
+  }
+
+  if (edition.status === "published") {
+
+    throw AppError.conflict(
+      "Edition is already published"
     );
   }
 
@@ -390,8 +444,10 @@ async function decideOnExistingApproval(
   input: DecideInput
 ): Promise<ApprovalRecord> {
 
+  // Only a still-pending record can be decided: two concurrent
+  // approve/revise clicks must not both succeed (last-wins).
   const decided = await Approval.findOneAndUpdate(
-    { approvalId },
+    { approvalId, status: "pending" },
     {
       status,
 
@@ -406,8 +462,8 @@ async function decideOnExistingApproval(
 
   if (!decided) {
 
-    throw AppError.notFound(
-      `Approval not found for edition: ${editionId}`
+    throw AppError.conflict(
+      `Approval already decided for edition: ${editionId}`
     );
   }
 

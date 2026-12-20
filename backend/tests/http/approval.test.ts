@@ -95,7 +95,13 @@ beforeEach(() => {
   approvedDoc = null;
 
   findOneMock.mockImplementation((query: { status?: string }) =>
-    chainable(query?.status === "approved" ? approvedDoc : pendingDoc)
+    // Publish checks the LATEST decision (no status filter);
+    // decide checks for a pending record.
+    chainable(
+      query?.status === "pending"
+        ? pendingDoc
+        : (approvedDoc ?? pendingDoc)
+    )
   );
   findOneAndUpdateMock.mockImplementation(() => chainable(pendingDoc));
   createMock.mockImplementation(async (doc: Record<string, unknown>) => ({
@@ -196,6 +202,7 @@ describe("approval gate", () => {
   });
 
   it("publish succeeds after approval (200) and marks articles published", async () => {
+    findEditionByIdMock.mockResolvedValue({ ...editionDoc, status: "approved" });
     approvedDoc = {
       approvalId: "ap-1",
       editionId: "ed-1",

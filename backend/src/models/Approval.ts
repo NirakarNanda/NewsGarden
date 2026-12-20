@@ -76,6 +76,17 @@ approvalSchema.index({
   decidedAt: -1,
 });
 
+// At most one pending approval per edition, enforced by Mongo so
+// concurrent requestApproval calls cannot create duplicates.
+approvalSchema.index(
+  { editionId: 1 },
+  {
+    unique: true,
+    partialFilterExpression: { status: "pending" },
+    name: "one_pending_approval_per_edition",
+  }
+);
+
 export const Approval =
   mongoose.model<IApproval>(
     "Approval",

@@ -14,8 +14,12 @@ import type { ArticleView } from "../types/article.js";
 
 import { ARTICLES_PER_PAGE, EDITION_STAGES } from "@newsgarden/shared";
 
-export async function listEditionsService(limit = 20): Promise<Edition[]> {
-  const editions = await listEditions(limit);
+export async function listEditionsService(
+  limit = 20,
+  offset = 0,
+  status?: string
+): Promise<Edition[]> {
+  const editions = await listEditions(limit, offset, status);
 
   return editions.map(toEditionRecord);
 }
@@ -63,6 +67,8 @@ export function toEditionRecord(edition: {
   stagesCompleted?: string[];
 
   aiFallback?: boolean;
+
+  failureReason?: string;
 }): Edition {
   const stagesCompleted = edition.stagesCompleted ?? [];
 
@@ -91,6 +97,8 @@ export function toEditionRecord(edition: {
     stagesCompleted,
 
     aiFallback: edition.aiFallback ?? false,
+
+    failureReason: edition.failureReason,
 
     pagesCompleted,
 
@@ -157,6 +165,16 @@ function toArticleView(article: {
 
   summary?: string;
 
+  headline?: string;
+
+  body?: string;
+
+  imageUrl?: string;
+
+  imageCredit?: string;
+
+  imageSourceUrl?: string;
+
   publishedAt?: Date;
 
   discoveredAt: Date;
@@ -175,6 +193,17 @@ function toArticleView(article: {
     source: article.source,
 
     summary: article.summary,
+
+    // Approver must be able to read what they are approving.
+    headline: article.headline,
+
+    body: article.body,
+
+    imageUrl: article.imageUrl,
+
+    imageCredit: article.imageCredit,
+
+    imageSourceUrl: article.imageSourceUrl,
 
     publishedAt: article.publishedAt?.toISOString(),
 
@@ -201,6 +230,30 @@ export async function deleteEditionService(
   const { Approval } = await import(
     "../models/Approval.js"
   );
+
+  const existing = await findEditionById(editionId);
+
+  if (!existing) {
+    throw AppError.notFound(`Edition not found: ${editionId}`);
+  }
+
+  if (existing.status === "published") {
+    throw AppError.conflict(
+      "Published editions cannot be deleted"
+    );
+  }
+
+  const { getEditionRunState } = await import(
+    "./editionRun.service.js"
+  );
+
+  const run = getEditionRunState();
+
+  if (run.running && run.editionId === editionId) {
+    throw AppError.conflict(
+      "Edition is currently building; wait for the run to finish"
+    );
+  }
 
   const removed = await deleteEdition(editionId);
 

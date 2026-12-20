@@ -1,6 +1,6 @@
 import type { AIClient } from "./AIClient.js";
 
-import { fetchWithTimeout } from "../../utils/fetchWithTimeout.js";
+import { fetchTextWithTimeout } from "../../utils/fetchWithTimeout.js";
 
 interface OllamaResponse {
   response?: string;
@@ -10,13 +10,18 @@ interface OllamaResponse {
 export class LocalModelClient
   implements AIClient {
 
-  private baseUrl =
-    process.env.OLLAMA_BASE_URL ??
-    "http://127.0.0.1:11434";
+  // Read at call time so .env changes apply without code edits
+  // (a restart is still needed for dotenv to reload the file).
+  private get baseUrl(): string {
+    return (
+      process.env.OLLAMA_BASE_URL ??
+      "http://127.0.0.1:11434"
+    ).replace(/\/+$/, "");
+  }
 
-  private model =
-    process.env.OLLAMA_MODEL ??
-    "qwen3:4b";
+  private get model(): string {
+    return process.env.OLLAMA_MODEL ?? "qwen3:4b";
+  }
 
   async generateText(
     prompt: string
@@ -32,7 +37,7 @@ export class LocalModelClient
     try {
 
       const response =
-        await fetchWithTimeout(
+        await fetchTextWithTimeout(
           url,
           {
             method: "POST",
@@ -57,15 +62,19 @@ export class LocalModelClient
       if (!response.ok) {
 
         const errorText =
-          await response.text();
+          response.text;
 
         throw new Error(
           `Ollama request failed: ${response.status} ${errorText}`
         );
       }
 
-      const data =
-        await response.json() as OllamaResponse;
+      let data: OllamaResponse;
+      try {
+        data = JSON.parse(response.text) as OllamaResponse;
+      } catch {
+        throw new Error("Ollama returned non-JSON response");
+      }
 
       if (data.error) {
         throw new Error(

@@ -9,7 +9,7 @@ import { cx } from "@/lib/utils";
  */
 export function ErrorState({
   title = "Couldn't reach the newsroom",
-  detail = "The backend didn't respond. Start it with `npm run dev` in backend/ and try again.",
+  detail = "The backend didn't respond. Start everything with `npm run dev` from the repo root and try again.",
   backHref = "/newsroom",
 }: {
   title?: string;

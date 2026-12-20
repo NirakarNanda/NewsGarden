@@ -6,6 +6,10 @@ export const SCHEDULES = {
     process.env.DAILY_EDITION_CRON ?? "0 7 * * *",
 
   // How often agents report they are alive.
-  heartbeatIntervalMs:
-    Number(process.env.HEARTBEAT_INTERVAL_MS) || 15000,
+  heartbeatIntervalMs: (() => {
+    const raw = Number(process.env.HEARTBEAT_INTERVAL_MS);
+    return Number.isFinite(raw) && raw >= 1000
+      ? Math.floor(raw)
+      : 15000;
+  })(),
 };

@@ -24,7 +24,7 @@ services:
     image: mongo:7
     restart: unless-stopped
     ports:
-      - "27017:27017"
+      - "127.0.0.1:27017:27017"
     volumes:
       - mongo-data:/data/db
     healthcheck:
@@ -39,13 +39,22 @@ services:
       dockerfile: ./backend/Dockerfile
     restart: unless-stopped
     ports:
-      - "4000:4000"
+      - "127.0.0.1:4000:4000"
     env_file:
       - path: backend/.env
         required: false
     environment:
       # Inside the compose network the database is reachable as "mongodb".
-      MONGODB_URI: mongodb://mongodb:27017/newsgarden
+      # Compose defaults to its own Mongo. To use Atlas instead, set
+      # MONGODB_URI in your shell (or a root .env) before `docker compose up`;
+      # a value in backend/.env alone is overridden by this line.
+      MONGODB_URI: ${MONGODB_URI:-mongodb://mongodb:27017/newsgarden}
+      # Local stack only (ports are 127.0.0.1-bound): production mode
+      # refuses to boot without API_KEY unless this explicit local
+      # escape hatch is set. For anything beyond your own machine,
+      # set API_KEY and ALLOW_UNAUTHENTICATED_MUTATIONS=false.
+      API_KEY: ${API_KEY:-}
+      ALLOW_UNAUTHENTICATED_MUTATIONS: ${ALLOW_UNAUTHENTICATED_MUTATIONS:-true}
     depends_on:
       mongodb:
         condition: service_healthy
@@ -67,7 +76,7 @@ services:
         BACKEND_INTERNAL_URL: http://backend:4000
     restart: unless-stopped
     ports:
-      - "3000:3000"
+      - "127.0.0.1:3000:3000"
     environment:
       BACKEND_INTERNAL_URL: http://backend:4000
     depends_on:
@@ -94,7 +103,7 @@ services:
     profiles: ["ollama"]
     restart: unless-stopped
     ports:
-      - "11434:11434"
+      - "127.0.0.1:11434:11434"
     volumes:
       - ollama-data:/root/.ollama
     healthcheck:

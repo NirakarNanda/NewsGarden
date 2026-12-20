@@ -2,6 +2,8 @@ import { BrainAgent } from "../engine/brain/BrainAgent.js";
 
 import { NewspaperPage } from "../models/NewspaperPage.js";
 
+import { Edition } from "../models/Edition.js";
+
 import { AppError } from "../utils/errors.js";
 
 /*
@@ -21,6 +23,23 @@ export async function approvePageService(
   approvedPages: number;
   totalPages: number;
 }> {
+
+  const edition = await Edition.findOne({ editionId })
+    .select("status")
+    .lean();
+
+  if (!edition) {
+    throw AppError.notFound(`Edition not found: ${editionId}`);
+  }
+
+  if (
+    edition.status === "published" ||
+    edition.status === "failed"
+  ) {
+    throw AppError.conflict(
+      `Cannot approve pages of a ${edition.status} edition`
+    );
+  }
 
   const page = await NewspaperPage.findOne({
     editionId,

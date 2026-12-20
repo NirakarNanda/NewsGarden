@@ -227,7 +227,30 @@ export class StoryWorkflow {
       const output =
         (result.output ?? {}) as {
           aiFallback?: boolean;
+          verdict?: string;
+          issues?: { severity?: string; issue?: string }[];
         };
+
+      // A flagged fact-check with high-severity issues excludes
+      // the story instead of sailing into quality/approval.
+      // (Medium/unverified — e.g. AI unavailable — still proceeds,
+      // labelled via aiFallback.)
+      if (
+        step.type === "fact-check" &&
+        output.verdict === "flagged" &&
+        (output.issues ?? []).some(
+          (issue) => issue.severity === "high"
+        )
+      ) {
+
+        throw new Error(
+          `Fact-check flagged high-severity issues for ${articleId}: ` +
+          (output.issues ?? [])
+            .filter((issue) => issue.severity === "high")
+            .map((issue) => issue.issue ?? "issue")
+            .join("; ")
+        );
+      }
 
       if (
         output.aiFallback

@@ -3,7 +3,8 @@
 import { useState } from "react";
 import { useRouter } from "next/navigation";
 import { Check, Newspaper } from "lucide-react";
-import { apiPost } from "@/lib/api";
+import { ApiError, apiPost } from "@/lib/api";
+import ApprovalKeyPrompt from "@/components/approval/ApprovalKeyPrompt";
 import { authHeaders, loadApprovalKey } from "@/lib/approvalKey";
 import Badge from "@/components/ui/Badge";
 import NewspaperPage from "@/components/newspaper/NewspaperPage";
@@ -48,6 +49,8 @@ export default function NewspaperAssembler({
   const [approving, setApproving] = useState<number | null>(null);
   const [compiling, setCompiling] = useState(false);
   const [error, setError] = useState("");
+  const [needsKey, setNeedsKey] = useState(false);
+  const [pendingRetry, setPendingRetry] = useState<(() => void) | null>(null);
 
   const allApproved = pages.length > 0 && pages.every((p) => p.status === "approved");
 
@@ -61,8 +64,18 @@ export default function NewspaperAssembler({
         { headers: authHeaders(loadApprovalKey()) },
       );
       router.refresh();
-    } catch {
-      setError(`Couldn't approve page ${pageNumber}.`);
+    } catch (e) {
+      if (e instanceof ApiError && e.status === 401) {
+        setNeedsKey(true);
+        setPendingRetry(() => () => void handleApprove(pageNumber));
+        setError("The backend requires an approval key.");
+      } else {
+        setError(
+          e instanceof ApiError && e.serverMessage
+            ? e.serverMessage
+            : `Couldn't approve page ${pageNumber}.`,
+        );
+      }
     } finally {
       setApproving(null);
     }
@@ -79,9 +92,15 @@ export default function NewspaperAssembler({
       );
       router.refresh();
     } catch (e) {
-      setError(
-        e instanceof Error ? e.message : "Couldn't create the full newspaper.",
-      );
+      if (e instanceof ApiError && e.status === 401) {
+        setNeedsKey(true);
+        setPendingRetry(() => () => void handleCompile());
+        setError("The backend requires an approval key.");
+      } else {
+        setError(
+          e instanceof Error ? e.message : "Couldn't create the full newspaper.",
+        );
+      }
       setCompiling(false);
     }
   };
@@ -89,9 +108,19 @@ export default function NewspaperAssembler({
   return (
     <div className="space-y-8">
       {error && (
-        <p className="rounded-lg border border-red-400/30 bg-red-500/10 px-4 py-2.5 text-sm text-red-200">
-          {error}
-        </p>
+        <div className="rounded-lg border border-red-400/30 bg-red-500/10 px-4 py-2.5 text-sm text-red-200">
+          <p>{error}</p>
+          {needsKey && (
+            <ApprovalKeyPrompt
+              onRetry={() => {
+                setNeedsKey(false);
+                setError("");
+                pendingRetry?.();
+                setPendingRetry(null);
+              }}
+            />
+          )}
+        </div>
       )}
 
       {pages.map((page) => (

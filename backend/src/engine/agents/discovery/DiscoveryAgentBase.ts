@@ -45,6 +45,7 @@ import {
 } from "../../utils/ai.js";
 
 import {
+  normalizeUrl,
   sourceMemory,
 } from "../../memory/SourceMemory.js";
 
@@ -239,13 +240,15 @@ export abstract class DiscoveryAgentBase
         const articleId =
           randomUUID();
 
-        await Article.create({
+        try {
+
+          await Article.create({
 
           articleId,
 
           title: story.title,
 
-          url: story.url,
+          url: normalizeUrl(story.url),
 
           source: story.source,
 
@@ -260,7 +263,21 @@ export abstract class DiscoveryAgentBase
           category: this.category,
 
           status: "discovered",
-        });
+          });
+
+        } catch (error) {
+
+          if (
+            typeof error === "object" &&
+            error !== null &&
+            (error as { code?: number }).code === 11000
+          ) {
+
+            continue;
+          }
+
+          throw error;
+        }
 
         sourceMemory.add(
           story.url,
@@ -383,7 +400,20 @@ export abstract class DiscoveryAgentBase
     const seenTitles: string[][] =
       [];
 
+    const seenUrls = new Set<string>();
+
     for (const story of stories) {
+
+      // Same URL twice in one run (dissimilar titles) must not
+      // reach Article.create twice and fail the whole desk.
+      const normalized = normalizeUrl(story.url);
+
+      if (seenUrls.has(normalized)) {
+
+        continue;
+      }
+
+      seenUrls.add(normalized);
 
       // URL dedupe: shared memory + DB.
       if (

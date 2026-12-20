@@ -23,6 +23,10 @@ import {
   Article,
 } from "../../../models/Article.js";
 
+import {
+  normalizeUrl,
+} from "../../memory/SourceMemory.js";
+
 export class TechNewsAgent
   extends BaseAgent {
 
@@ -61,13 +65,28 @@ export class TechNewsAgent
 
       let duplicateStories = 0;
 
+      const articleIds: string[] = [];
+
+      const seenInRun = new Set<string>();
+
       // Process every discovered story.
       for (const story of stories) {
+
+        const normalized = normalizeUrl(story.url);
+
+        if (seenInRun.has(normalized)) {
+
+          duplicateStories++;
+
+          continue;
+        }
+
+        seenInRun.add(normalized);
 
         // Check whether we already know this article.
         const existing =
           await Article.findOne({
-            url: story.url,
+            url: { $in: [story.url, normalized] },
           });
 
         if (existing) {
@@ -77,14 +96,18 @@ export class TechNewsAgent
           continue;
         }
 
-        // Save new article.
-        await Article.create({
+        const articleId = randomUUID();
 
-          articleId: randomUUID(),
+        // Save new article (normalized URL so dedupe survives restarts).
+        try {
+
+          await Article.create({
+
+          articleId,
 
           title: story.title,
 
-          url: story.url,
+          url: normalized,
 
           source: story.source,
 
@@ -98,7 +121,26 @@ export class TechNewsAgent
           category: "technology",
 
           status: "discovered",
-        });
+          });
+
+        } catch (error) {
+
+          // Duplicate key from a concurrent desk: skip, don't fail the desk.
+          if (
+            typeof error === "object" &&
+            error !== null &&
+            (error as { code?: number }).code === 11000
+          ) {
+
+            duplicateStories++;
+
+            continue;
+          }
+
+          throw error;
+        }
+
+        articleIds.push(articleId);
 
         newStories++;
       }
@@ -123,6 +165,10 @@ export class TechNewsAgent
           newStories,
 
           duplicateStories,
+
+          // The workflow builds the edition from articleIds; without
+          // this every tech story was silently dropped.
+          articleIds,
 
           taskId: task.id,
         },

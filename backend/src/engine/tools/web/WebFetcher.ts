@@ -1,4 +1,5 @@
 import { withRetry } from "../../utils/retry.js";
+import { isSafePublicUrl } from "../../utils/urlGuard.js";
 
 export interface FetchedPage {
   url: string;
@@ -12,6 +13,10 @@ const FETCH_TIMEOUT_MS = 15000;
 
 const MAX_TEXT_LENGTH = 20000;
 
+// Hard cap on downloaded HTML: a huge/hostile page must not OOM
+// the backend before the text truncation above ever runs.
+const MAX_HTML_BYTES = 2_000_000;
+
 /*
  * Fetch a URL and return its title and
  * plain text. Naive HTML -> text, no new
@@ -19,6 +24,12 @@ const MAX_TEXT_LENGTH = 20000;
  */
 export class WebFetcher {
   async fetch(url: string): Promise<FetchedPage> {
+
+    if (!isSafePublicUrl(url)) {
+
+      throw new Error(`Refusing to fetch non-public URL: ${url}`);
+    }
+
     return withRetry(
       () => this.fetchOnce(url),
 
@@ -56,7 +67,7 @@ export class WebFetcher {
         throw new Error(`Fetch failed: ${response.status} ${response.statusText}`);
       }
 
-      const html = await response.text();
+      const html = await readBodyCapped(response, MAX_HTML_BYTES);
 
       const title = this.extractTitle(html);
 
@@ -159,4 +170,48 @@ export class WebFetcher {
 
       .trim();
   }
+}
+
+async function readBodyCapped(
+  response: Response,
+  maxBytes: number
+): Promise<string> {
+
+  if (!response.body) {
+
+    return (await response.text()).slice(0, maxBytes);
+  }
+
+  const reader = response.body.getReader();
+
+  const decoder = new TextDecoder();
+
+  let received = 0;
+
+  let html = "";
+
+  for (;;) {
+
+    const { done, value } = await reader.read();
+
+    if (done) {
+
+      break;
+    }
+
+    received += value.byteLength;
+
+    if (received > maxBytes) {
+
+      await reader.cancel().catch(() => {});
+
+      break;
+    }
+
+    html += decoder.decode(value, { stream: true });
+  }
+
+  html += decoder.decode();
+
+  return html;
 }

@@ -1,9 +1,26 @@
 import { str } from "@/lib/api";
 
 /** Mirrors backend ArticleData.status. */
-export type ArticleStatus = "discovered" | "researching" | "writing" | "ready" | "published";
+export type ArticleStatus =
+  | "discovered"
+  | "researching"
+  | "writing"
+  | "drafted"
+  | "edited"
+  | "fact-checked"
+  | "ready"
+  | "published";
 
-const STATUSES: ArticleStatus[] = ["discovered", "researching", "writing", "ready", "published"];
+const STATUSES: ArticleStatus[] = [
+  "discovered",
+  "researching",
+  "writing",
+  "drafted",
+  "edited",
+  "fact-checked",
+  "ready",
+  "published",
+];
 
 function isStatus(v: unknown): v is ArticleStatus {
   return typeof v === "string" && (STATUSES as string[]).includes(v);

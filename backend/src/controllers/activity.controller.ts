@@ -1,7 +1,6 @@
 import type { Request, Response } from "express";
 
 import { listRecent } from "../services/activity.service.js";
-
 import { parsePositiveInt } from "../utils/validation.js";
 
 import { toErrorResponse } from "../utils/errors.js";
@@ -17,7 +16,9 @@ export async function listActivities(
 
     const limit = parsePositiveInt(req.query.limit, 50, 200);
 
-    const activities = await listRecent(limit);
+    const offset = parsePositiveInt(req.query.offset, 0, 100000);
+
+    const activities = await listRecent(limit, offset);
 
     res.status(200).json({
       success: true,

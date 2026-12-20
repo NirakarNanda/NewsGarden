@@ -2,6 +2,10 @@ import {
   withRetry,
 } from "../../utils/retry.js";
 
+import {
+  fetchTextWithTimeout,
+} from "../../utils/fetchWithTimeout.js";
+
 /*
  * Free image lookup against Wikimedia
  * Commons. No API key is needed: the
@@ -273,50 +277,34 @@ export async function findTopicalImage(
 
   try {
 
+    // Timeout covers headers AND body (the old code cleared its
+    // timer after headers, so a stalled body hung forever).
     const response =
       await withRetry(
         async () => {
 
-          const controller =
-            new AbortController();
-
-          const timer =
-            setTimeout(
-              () =>
-                controller.abort(),
+          const res =
+            await fetchTextWithTimeout(
+              buildSearchUrl(query),
+              {
+                headers: {
+                  "User-Agent":
+                    USER_AGENT,
+                  Accept:
+                    "application/json",
+                },
+              },
               REQUEST_TIMEOUT_MS
             );
 
-          try {
+          if (!res.ok) {
 
-            const res =
-              await fetch(
-                buildSearchUrl(query),
-                {
-                  signal:
-                    controller.signal,
-                  headers: {
-                    "User-Agent":
-                      USER_AGENT,
-                    Accept:
-                      "application/json",
-                  },
-                }
-              );
-
-            if (!res.ok) {
-
-              throw new Error(
-                `Commons HTTP ${res.status}`
-              );
-            }
-
-            return res;
-
-          } finally {
-
-            clearTimeout(timer);
+            throw new Error(
+              `Commons HTTP ${res.status}`
+            );
           }
+
+          return res;
         },
         {
           retries: 1,
@@ -324,7 +312,7 @@ export async function findTopicalImage(
       );
 
     const data =
-      (await response.json()) as
+      JSON.parse(response.text) as
         CommonsResponse;
 
     const pages =

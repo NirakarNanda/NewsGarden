@@ -17,7 +17,11 @@ export function getHealth(
     service: "NewsGarden Backend",
     status: databaseConnected ? "healthy" : "degraded",
     database: databaseConnected ? "connected" : "disconnected",
-    ai: ai ?? { provider: process.env.AI_PROVIDER ?? "ollama", reachable: null },
+    // Provider error detail stays in server logs, not the public
+    // health payload.
+    ai: ai
+      ? { provider: ai.provider, reachable: ai.reachable, model: ai.model, checkedAt: ai.checkedAt }
+      : { provider: (process.env.AI_PROVIDER ?? "ollama").trim().toLowerCase(), reachable: null },
     timestamp: new Date().toISOString(),
   });
 }

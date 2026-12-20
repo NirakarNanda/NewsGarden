@@ -1,4 +1,5 @@
 import { apiGet, apiPost, str, unwrapList } from "@/lib/api";
+import { authHeaders, loadApprovalKey } from "@/lib/approvalKey";
 import type { AgentInfo, AgentLocation, AgentStatus } from "@/types/agent";
 
 // Backend's Mongoose model uses `agentId`; the UI type uses `id`.
@@ -33,7 +34,11 @@ export async function runAgentTask(
   type: string,
   input?: unknown
 ): Promise<DispatchResponse> {
-  const raw = await apiPost<{ data: DispatchResponse }>(`/api/agents/${agentId}/run`, { type, input });
+  const raw = await apiPost<{ data: DispatchResponse }>(
+    `/api/agents/${encodeURIComponent(agentId)}/run`,
+    { type, input },
+    { headers: authHeaders(loadApprovalKey()) },
+  );
   return raw.data;
 }
 

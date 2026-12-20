@@ -120,6 +120,16 @@ class EventLogger {
     payload: EventPayload
   ): Promise<void> {
 
+    // Heartbeat/idle nudges are liveness signals for SSE, not
+    // audit history: persisting them wrote ~173k docs/day.
+    if (
+      name === "AGENT_HEARTBEAT" ||
+      name === "AGENT_IDLE"
+    ) {
+
+      return;
+    }
+
     try {
 
       const model =

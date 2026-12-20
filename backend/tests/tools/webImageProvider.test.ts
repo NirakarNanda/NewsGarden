@@ -26,7 +26,7 @@ function commonsResponse(
     json: async () => ({
       query: { pages },
     }),
-    text: async () => "",
+    text: async () => JSON.stringify({ query: { pages } }),
   } as Response;
 }
 
@@ -267,7 +267,7 @@ describe("findTopicalImage", () => {
         json: async () => ({
           nonsense: true,
         }),
-        text: async () => "",
+        text: async () => JSON.stringify({ nonsense: true }),
       } as Response;
     });
 
@@ -352,7 +352,7 @@ describe("findTopicalImage", () => {
     await findTopicalImage("robots");
 
     const [, init] = fetchMock.mock
-      .calls[0] as [
+      .calls[0] as unknown as [
       string,
       RequestInit,
     ];

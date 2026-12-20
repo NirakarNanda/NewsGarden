@@ -13,9 +13,14 @@ for (const variable of requiredEnvVariables) {
 }
 
 export const env = {
-  nodeEnv: process.env.NODE_ENV || "development",
+  nodeEnv: (process.env.NODE_ENV || "development").trim().toLowerCase(),
 
-  port: Number(process.env.PORT) || 4000,
+  port: (() => {
+    const raw = Number(process.env.PORT);
+    return Number.isInteger(raw) && raw >= 1 && raw <= 65535
+      ? raw
+      : 4000;
+  })(),
 
   mongodbUri: process.env.MONGODB_URI as string,
 
@@ -33,7 +38,7 @@ export const env = {
     "http://localhost:3000,http://127.0.0.1:3000,http://localhost:3001"
   )
     .split(",")
-    .map((origin) => origin.trim())
+    .map((origin) => origin.trim().replace(/\/+$/, ""))
     .filter(Boolean),
 
   // Optional. When set, mutating API routes require a
@@ -43,8 +48,17 @@ export const env = {
 
   // When true, kick off an edition build once the
   // server finishes starting.
-  runOnStart:
-    process.env.RUN_ON_START === "true",
+  runOnStart: ["true", "1", "yes"].includes(
+    (process.env.RUN_ON_START || "").trim().toLowerCase()
+  ),
+
+  // Explicit escape hatch for local-only production-mode runs
+  // (docker compose on localhost) without an API key.
+  allowUnauthenticatedMutations: ["true", "1", "yes"].includes(
+    (process.env.ALLOW_UNAUTHENTICATED_MUTATIONS || "")
+      .trim()
+      .toLowerCase()
+  ),
 
   /*
    * Seconds before ActivityEvent documents expire via the
@@ -57,7 +71,9 @@ export const env = {
     );
 
     if (
-      process.env.ACTIVITY_EVENT_TTL_DAYS === "0"
+      Number(process.env.ACTIVITY_EVENT_TTL_DAYS) === 0 &&
+      process.env.ACTIVITY_EVENT_TTL_DAYS !== undefined &&
+      process.env.ACTIVITY_EVENT_TTL_DAYS.trim() !== ""
     ) {
 
       return 0;

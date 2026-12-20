@@ -58,8 +58,16 @@ describe("zod body validation", () => {
   it("rejects a non-string agent run type with 400", async () => {
     const res = await request(app)
       .post("/api/agents/tech-news/run")
+      .set("x-api-key", "test-key")
       .send({ type: ["not", "a", "string"] });
     expect(res.status).toBe(400);
+  });
+
+  it("rejects agent run without the API key (401)", async () => {
+    const res = await request(app)
+      .post("/api/agents/tech-news/run")
+      .send({ type: "discover-tech-news" });
+    expect(res.status).toBe(401);
   });
 });
 

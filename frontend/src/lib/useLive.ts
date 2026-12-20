@@ -42,77 +42,133 @@ export interface UseLiveOptions {
 const DEFAULT_INTERVAL_MS = 30_000;
 const DEFAULT_EVENT_THROTTLE_MS = 2_000;
 
-export function useLive<T>(
+/*
+ * Shared per-channel store: many components subscribe to the same
+ * channel (campus footer halves, sidebar, dispatch panel...).
+ * Previously each mounted its own poller — up to ~4x duplicate
+ * requests. Now the first subscriber owns the poll/SSE refresh
+ * and everyone shares the result; the last unmount tears it down.
+ */
+interface ChannelEntry {
+  data: unknown;
+  source: LiveSource;
+  subscribers: Set<() => void>;
+  teardown: () => void;
+}
+
+const channels = new Map<string, ChannelEntry>();
+
+function startChannel<T>(
   channel: string,
   fetcher: () => Promise<T>,
   fallback: T,
-  options: UseLiveOptions = {}
-): LiveResult<T> {
+  options: UseLiveOptions
+): ChannelEntry {
   const {
     intervalMs = DEFAULT_INTERVAL_MS,
     refreshOnEvent,
     eventThrottleMs = DEFAULT_EVENT_THROTTLE_MS,
   } = options;
 
-  const [data, setData] = useState<T>(fallback);
-  // Optimistic "api" until the first tick resolves (it runs immediately on
-  // mount). `data` still starts as the empty fallback, so nothing fake is
-  // ever painted as live.
-  const [source, setSource] = useState<LiveSource>(USE_MOCK ? "mock" : "api");
+  const entry: ChannelEntry = {
+    data: fallback,
+    source: USE_MOCK ? "mock" : "api",
+    subscribers: new Set(),
+    teardown: () => {},
+  };
 
-  const fetcherRef = useRef(fetcher);
-  fetcherRef.current = fetcher;
-  const lastFetchAt = useRef(0);
-  // Serialized snapshot of the last data we committed. Polls that
-  // return identical content skip setData, so a no-op tick doesn't
-  // re-render every subscriber (the whole campus scene).
-  const lastSerialized = useRef<string | undefined>(undefined);
+  if (USE_MOCK) return entry;
+
+  let alive = true;
+  let lastFetchAt = 0;
+  let lastSerialized: string | undefined;
+
+  const notify = () => entry.subscribers.forEach((fn) => fn());
+
+  const tick = async () => {
+    lastFetchAt = Date.now();
+    try {
+      const next = await fetcher();
+      if (!alive) return;
+      const serialized = JSON.stringify(next);
+      if (serialized !== lastSerialized) {
+        lastSerialized = serialized;
+        entry.data = next;
+      }
+      entry.source = "api";
+      reportChannel(channel, true);
+      notify();
+    } catch {
+      if (!alive) return;
+      lastSerialized = undefined;
+      entry.data = fallback;
+      entry.source = "error";
+      reportChannel(channel, false);
+      notify();
+    }
+  };
+
+  void tick();
+  const id = setInterval(tick, intervalMs);
+
+  const stopEvents = refreshOnEvent
+    ? onNewsEvent((event) => {
+        if (!refreshOnEvent(event)) return;
+        if (Date.now() - lastFetchAt < eventThrottleMs) return;
+        void tick();
+      })
+    : undefined;
+
+  entry.teardown = () => {
+    alive = false;
+    clearInterval(id);
+    stopEvents?.();
+  };
+
+  return entry;
+}
+
+export function useLive<T>(
+  channel: string,
+  fetcher: () => Promise<T>,
+  fallback: T,
+  options: UseLiveOptions = {}
+): LiveResult<T> {
+  const [, setVersion] = useState(0);
+
+  // Keep latest fetcher/options for the channel owner without
+  // restarting the shared poller on every render.
+  const latest = useRef({ fetcher, fallback, options });
+  latest.current = { fetcher, fallback, options };
 
   useEffect(() => {
-    if (USE_MOCK) return;
-    let alive = true;
-
-    const tick = async () => {
-      lastFetchAt.current = Date.now();
-      try {
-        const next = await fetcherRef.current();
-        if (!alive) return;
-        const serialized = JSON.stringify(next);
-        if (serialized !== lastSerialized.current) {
-          lastSerialized.current = serialized;
-          setData(next);
-        }
-        setSource("api");
-        reportChannel(channel, true);
-      } catch {
-        if (!alive) return;
-        // Reset the snapshot so the next successful fetch always
-        // commits, even if its content matches the pre-error data.
-        lastSerialized.current = undefined;
-        setData(fallback);
-        setSource("error");
-        reportChannel(channel, false);
+    let entry = channels.get(channel);
+    if (!entry) {
+      entry = startChannel(
+        channel,
+        () => latest.current.fetcher(),
+        latest.current.fallback,
+        latest.current.options
+      );
+      channels.set(channel, entry);
+    }
+    const subscriber = () => setVersion((v) => v + 1);
+    entry.subscribers.add(subscriber);
+    // Sync with data that arrived before this mount.
+    subscriber();
+    return () => {
+      entry.subscribers.delete(subscriber);
+      if (entry.subscribers.size === 0) {
+        entry.teardown();
+        channels.delete(channel);
       }
     };
-
-    void tick();
-    const id = setInterval(tick, intervalMs);
-
-    const stopEvents = refreshOnEvent
-      ? onNewsEvent((event) => {
-          if (!refreshOnEvent(event)) return;
-          if (Date.now() - lastFetchAt.current < eventThrottleMs) return;
-          void tick();
-        })
-      : undefined;
-
-    return () => {
-      alive = false;
-      clearInterval(id);
-      stopEvents?.();
-    };
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, []);
+  }, [channel]);
 
-  return { data, source };
+  const entry = channels.get(channel);
+  return {
+    data: (entry?.data as T | undefined) ?? fallback,
+    source: entry?.source ?? (USE_MOCK ? "mock" : "api"),
+  };
 }

@@ -47,7 +47,7 @@ export default async function ArticlePage({ params }: Params) {
         <NewsroomNav active="/newsroom/editions" />
         <ErrorState
           title="Couldn't load this article"
-          detail="The backend didn't respond. Start it with `npm run dev` in backend/ and try again."
+          detail="The backend didn't respond. Start everything with `npm run dev` from the repo root and try again."
           backHref="/newsroom/editions"
         />
       </div>

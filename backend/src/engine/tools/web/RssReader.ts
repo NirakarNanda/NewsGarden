@@ -1,4 +1,5 @@
 import Parser from "rss-parser";
+import { isSafePublicUrl } from "../../utils/urlGuard.js";
 
 export interface RssStory {
   title: string;
@@ -12,7 +13,12 @@ export class RssReader {
   private parser: Parser;
 
   constructor() {
-    this.parser = new Parser();
+    // Bound every feed fetch: one hung feed must not stall
+    // discovery (rss-parser otherwise waits far longer).
+    this.parser = new Parser({
+      timeout: 15000,
+      maxRedirects: 5,
+    });
   }
 
   // Read one RSS feed.
@@ -23,7 +29,10 @@ export class RssReader {
     const feed = await this.parser.parseURL(feedUrl);
 
     return feed.items
-      .filter((item) => item.title && item.link)
+      .filter(
+        (item) =>
+          item.title && item.link && isSafePublicUrl(item.link)
+      )
       .map((item) => ({
         title: item.title!.trim(),
 
@@ -31,46 +40,67 @@ export class RssReader {
 
         source: sourceName,
 
-        publishedAt: item.isoDate
-          ? new Date(item.isoDate)
-          : undefined,
+        publishedAt: parseDate(item.isoDate),
 
         summary: item.contentSnippet?.trim(),
       }));
   }
 
-  // Read several feeds without stopping if one fails.
+  // Read several feeds in parallel without stopping if one
+  // fails. Order follows the input list, not completion order.
   async readFeeds(
     feeds: {
       url: string;
       source: string;
     }[]
   ): Promise<RssStory[]> {
+
+    const settled =
+      await Promise.allSettled(
+        feeds.map((feed) =>
+          this.readFeed(feed.url, feed.source)
+        )
+      );
+
     const results: RssStory[] = [];
 
-    for (const feed of feeds) {
-      try {
-        const stories = await this.readFeed(
-          feed.url,
-          feed.source
-        );
+    settled.forEach((result, i) => {
 
-        results.push(...stories);
+      const feed = feeds[i]!;
+
+      if (result.status === "fulfilled") {
+
+        results.push(...result.value);
 
         console.log(
-          `📰 ${feed.source}: ${stories.length} stories`
+          `📰 ${feed.source}: ${result.value.length} stories`
         );
-      } catch (error) {
+
+      } else {
+
         console.error(
           `❌ Failed to read ${feed.source}`,
 
-          error instanceof Error
-            ? error.message
-            : error
+          result.reason instanceof Error
+            ? result.reason.message
+            : result.reason
         );
       }
-    }
+    });
 
     return results;
   }
+}
+function parseDate(value?: string): Date | undefined {
+
+  if (!value) {
+
+    return undefined;
+  }
+
+  const date = new Date(value);
+
+  // An invalid Date would fail Mongoose casting downstream and
+  // take the whole discovery batch with it.
+  return Number.isNaN(date.getTime()) ? undefined : date;
 }

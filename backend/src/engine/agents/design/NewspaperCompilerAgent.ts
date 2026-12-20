@@ -86,6 +86,19 @@ export class NewspaperCompilerAgent
         );
       }
 
+      // Never downgrade a published (or failed/building) edition
+      // back to "compiled".
+      if (
+        edition.status !== "in-review" &&
+        edition.status !== "approved" &&
+        edition.status !== "compiled"
+      ) {
+
+        throw new Error(
+          `Cannot compile an edition with status "${edition.status}".`
+        );
+      }
+
       const pages =
         await NewspaperPage.find({
           editionId,

@@ -128,7 +128,7 @@ export function updateAgentState(
     live.state = patch.state;
   }
 
-  if (patch.currentTaskId !== undefined) {
+  if ("currentTaskId" in patch) {
 
     live.currentTaskId = patch.currentTaskId;
   }

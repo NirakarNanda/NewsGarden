@@ -11,6 +11,10 @@ import {
 } from "../../models/NewspaperPage.js";
 
 import {
+  Article,
+} from "../../models/Article.js";
+
+import {
   StoryWorkflow,
 } from "./StoryWorkflow.js";
 
@@ -247,6 +251,133 @@ export class DailyEditionWorkflow {
     console.log(
       `[DailyEditionWorkflow] Discovered ${discovered.length} articles.`
     );
+
+    // Top up from the archive. Discovery dedupes by URL, so repeat runs
+    // find almost nothing new and the edition would collapse to a single
+    // page. Fill the shortfall with previously discovered-but-never-built
+    // articles (round-robin across categories) so a standard run still
+    // hits its story target. Articles already used in an edition have
+    // moved past "discovered" status and are never reused.
+    if (
+      discovered.length < maxArticles
+    ) {
+
+      try {
+
+      const needed =
+        maxArticles - discovered.length;
+
+      // Freshness bound: never fill today's paper with stale
+      // archive items discovered weeks ago.
+      const freshSince = new Date(
+        Date.now() - 7 * 24 * 60 * 60 * 1000
+      );
+
+      const archived =
+        await Article.find({
+
+          status: "discovered",
+
+          discoveredAt: {
+            $gte: freshSince,
+          },
+
+          articleId: {
+            $nin: discovered,
+          },
+        })
+          .sort({
+            discoveredAt: -1,
+          })
+          .limit(needed * 2)
+          .select({
+            articleId: 1,
+            category: 1,
+          })
+          .lean();
+
+      const byCategory =
+        new Map<string, string[]>();
+
+      for (const item of archived) {
+
+        const key =
+          (item.category as string) ||
+          "general";
+
+        const list =
+          byCategory.get(key) ?? [];
+
+        list.push(
+          item.articleId as string
+        );
+
+        byCategory.set(key, list);
+      }
+
+      const archiveQueue: string[] =
+        [];
+
+      const catQueues = [
+        ...byCategory.values(),
+      ].map(
+        (list) => [...list]
+      );
+
+      let progress = true;
+
+      while (
+        archiveQueue.length <
+          needed &&
+        progress
+      ) {
+
+        progress = false;
+
+        for (const queue of catQueues) {
+
+          if (
+            archiveQueue.length >=
+            needed
+          ) {
+
+            break;
+          }
+
+          const next =
+            queue.shift();
+
+          if (next) {
+
+            archiveQueue.push(next);
+
+            progress = true;
+          }
+        }
+      }
+
+      if (
+        archiveQueue.length > 0
+      ) {
+
+        console.log(
+          `[DailyEditionWorkflow] Topped up ${archiveQueue.length} article(s) from the archive.`
+        );
+
+        discoveredByDesk.push(
+          archiveQueue
+        );
+      }
+
+      } catch (error) {
+
+        // Top-up is best-effort: an archive lookup failure must
+        // not kill an edition that discovery already fed.
+        console.warn(
+          `[DailyEditionWorkflow] Archive top-up failed: ${error instanceof Error ? error.message : error}`
+        );
+      }
+    }
 
     await this.editionManager.markStageComplete(
       editionId,
@@ -563,6 +694,9 @@ export class DailyEditionWorkflow {
     const picked: string[] =
       [];
 
+    // Same article can surface from two desks; never build it twice.
+    const seen = new Set<string>();
+
     const queues = byDesk.map(
       (list) => [...list]
     );
@@ -591,9 +725,14 @@ export class DailyEditionWorkflow {
 
         if (next) {
 
-          picked.push(next);
-
           progress = true;
+
+          if (!seen.has(next)) {
+
+            seen.add(next);
+
+            picked.push(next);
+          }
         }
       }
     }

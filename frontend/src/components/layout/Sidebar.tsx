@@ -13,7 +13,6 @@ import {
   FileText,
   Home,
   Play,
-  Settings,
   Users,
   Zap,
 } from "lucide-react";
@@ -24,9 +23,8 @@ const NAV = [
   { label: "Office", href: "/", icon: Home, active: true },
   { label: "Agents", href: "/newsroom/agents", icon: Users },
   { label: "Editions", href: "/newsroom/editions", icon: FileText },
-  { label: "Library", href: "/newsroom", icon: BookOpen },
-  { label: "Analytics", href: "/newsroom/activity", icon: BarChart3 },
-  { label: "Settings", href: "/newsroom", icon: Settings },
+  { label: "Overview", href: "/newsroom", icon: BookOpen },
+  { label: "Activity", href: "/newsroom/activity", icon: BarChart3 },
 ];
 
 /** Live local clock for the sidebar header. Ticks once a second.
@@ -173,7 +171,7 @@ export default function Sidebar() {
               }`}
               style={{ height: 48, paddingLeft: 16, paddingRight: 14, gap: 15 }}
             >
-              <Icon size={23} fill={active || label === "Agents" || label === "Settings" ? "currentColor" : "none"} strokeWidth={active ? 1.5 : 1.8} />
+              <Icon size={23} fill={active || label === "Agents" ? "currentColor" : "none"} strokeWidth={active ? 1.5 : 1.8} />
               {label}
               {label === "Editions" && inReviewCount > 0 && (
                 <span

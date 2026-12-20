@@ -1,6 +1,6 @@
 import type { AIClient } from "./AIClient.js";
 
-import { fetchWithTimeout } from "../../utils/fetchWithTimeout.js";
+import { fetchTextWithTimeout } from "../../utils/fetchWithTimeout.js";
 
 interface ChatCompletionsResponse {
   choices?: Array<{
@@ -67,12 +67,13 @@ export class OpenAICompatibleClient implements AIClient {
 
     console.log(`[OpenAI-compatible] Calling ${model}`);
 
-    let response: Response;
+    let response: { ok: boolean; status: number; text: string };
 
     try {
-      // Hard timeout: a hung provider call must never stall an
-      // edition forever. Timeout -> retry -> caller fallback.
-      response = await fetchWithTimeout(url, {
+      // Hard timeout covering headers AND body: a hung provider
+      // call must never stall an edition forever.
+      // Timeout -> retry -> caller fallback.
+      response = await fetchTextWithTimeout(url, {
         method: "POST",
 
         headers: {
@@ -102,7 +103,7 @@ export class OpenAICompatibleClient implements AIClient {
     }
 
     if (!response.ok) {
-      const errorText = await response.text().catch(() => "");
+      const errorText = response.text;
 
       if (response.status === 401) {
         throw new Error("AI provider rejected the API key " + `(401): ${errorText}`);
@@ -115,7 +116,12 @@ export class OpenAICompatibleClient implements AIClient {
       throw new Error("AI provider request failed: " + `${response.status} ${errorText}`);
     }
 
-    const data = (await response.json()) as ChatCompletionsResponse;
+    let data: ChatCompletionsResponse;
+    try {
+      data = JSON.parse(response.text) as ChatCompletionsResponse;
+    } catch {
+      throw new Error("AI provider returned non-JSON response");
+    }
 
     if (data.error?.message) {
       throw new Error(`AI provider error: ${data.error.message}`);

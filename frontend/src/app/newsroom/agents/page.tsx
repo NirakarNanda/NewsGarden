@@ -1,4 +1,6 @@
 import { fetchAgents } from "@/features/agents/agentApi";
+import { USE_MOCK } from "@/lib/api";
+import { MOCK_AGENTS } from "@/features/mock";
 import type { AgentStatus } from "@/types/agent";
 import Badge, { type BadgeTone } from "@/components/ui/Badge";
 import { EmptyState, ErrorState } from "@/components/ui/DataState";
@@ -26,10 +28,14 @@ function statusTone(status: AgentStatus): BadgeTone {
 
 export default async function AgentsPage() {
   let agents: Awaited<ReturnType<typeof fetchAgents>> | null = null;
-  try {
-    agents = await fetchAgents();
-  } catch {
-    agents = null;
+  if (USE_MOCK) {
+    agents = MOCK_AGENTS;
+  } else {
+    try {
+      agents = await fetchAgents();
+    } catch {
+      agents = null;
+    }
   }
 
   return (
@@ -45,7 +51,7 @@ export default async function AgentsPage() {
           <div className="mt-8 rounded-lg border border-white/10 bg-white/[0.02] p-6">
             <ErrorState
               title="Couldn't load agents"
-              detail="The backend didn't respond. Start it with `npm run dev` in backend/ and try again."
+              detail="The backend didn't respond. Start everything with `npm run dev` from the repo root and try again."
               backHref="/newsroom"
             />
           </div>

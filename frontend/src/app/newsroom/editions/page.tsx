@@ -1,6 +1,6 @@
 import Link from "next/link";
 import { ArrowRight } from "lucide-react";
-import { apiGet, str } from "@/lib/api";
+import { USE_MOCK, apiGet, str } from "@/lib/api";
 import { formatDate } from "@/lib/utils";
 import Badge from "@/components/ui/Badge";
 import { EmptyState, ErrorState } from "@/components/ui/DataState";
@@ -39,7 +39,21 @@ function normalizeEdition(r: Record<string, unknown>): EditionRow {
 
 export default async function EditionsPage() {
   let editions: EditionRow[] | null = null;
+  if (USE_MOCK) {
+    editions = [
+      {
+        editionId: "demo",
+        title: "NewsGarden — Demo Edition",
+        date: new Date().toISOString().slice(0, 10),
+        status: "in-review",
+        pages: 2,
+        articles: 4,
+        aiFallback: false,
+      },
+    ];
+  }
   try {
+    if (USE_MOCK) throw new Error("mock");
     const raw = await apiGet<{ success: boolean; data: unknown }>("/api/editions?limit=50");
     const list = Array.isArray(raw.data) ? (raw.data as Record<string, unknown>[]) : [];
     editions = list.map(normalizeEdition).filter((e) => e.editionId);
@@ -50,7 +64,7 @@ export default async function EditionsPage() {
       return aReview - bReview;
     });
   } catch {
-    editions = null;
+    if (!USE_MOCK) editions = null;
   }
 
   return (
@@ -66,7 +80,7 @@ export default async function EditionsPage() {
           <div className="mt-8 rounded-lg border border-white/10 bg-white/[0.02] p-6">
             <ErrorState
               title="Couldn't load editions"
-              detail="The backend didn't respond. Start it with `npm run dev` in backend/ and try again."
+              detail="The backend didn't respond. Start everything with `npm run dev` from the repo root and try again."
               backHref="/newsroom"
             />
           </div>
@@ -130,18 +144,26 @@ export default async function EditionsPage() {
                     <Badge tone={editionTone(e.status)}>{prettyStatus(e.status)}</Badge>
                     {e.status === "in-review" && <Badge tone="amber">Needs your review</Badge>}
                     {e.aiFallback && <Badge tone="amber">Built without AI</Badge>}
-                    <DeleteEditionButton editionId={e.editionId} title={e.title} />
                   </div>
                   <ArrowRight
                     size={16}
                     className="text-[#8f97b8] transition-transform group-hover:translate-x-0.5 group-hover:text-[#f2f4ff]"
                   />
                 </Link>
-                {e.status === "in-review" && (
-                  <div className="border-t border-white/10 px-5 py-3">
-                    <EditionApprovalActions editionId={e.editionId} compact />
-                  </div>
-                )}
+                <div className="flex flex-wrap items-center gap-3 border-t border-white/10 px-5 py-3">
+                  {(e.status === "in-review" ||
+                    e.status === "compiled" ||
+                    e.status === "approved") && (
+                    <EditionApprovalActions
+                      editionId={e.editionId}
+                      compact
+                      initialDone={e.status === "approved" ? "approved" : null}
+                    />
+                  )}
+                  <span className="ml-auto">
+                    <DeleteEditionButton editionId={e.editionId} title={e.title} />
+                  </span>
+                </div>
               </li>
             ))}
           </ul>

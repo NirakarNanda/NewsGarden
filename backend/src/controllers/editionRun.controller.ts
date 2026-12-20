@@ -27,7 +27,7 @@ export function getRunState(
  * 202 when the run starts, 409 when one is already active.
  * Authenticated (mutating route).
  *
- * Optional body (zod-validated): maxArticles (1-8), articlesPerPage (1-8),
+ * Optional body (zod-validated): maxArticles (1-24), articlesPerPage (1-8),
  * mode ("quick" = 4 stories on a single page). The edition is created
  * first so the 202 response carries the editionId immediately.
  */

@@ -104,6 +104,16 @@ export async function startEditionRun(
     articlesPerPage: isQuick ? 4 : (options.articlesPerPage ?? 4),
   };
 
+  // Reserve the run slot synchronously, before any await: two
+  // concurrent POSTs must not both pass the running check above
+  // while the first is still creating its edition.
+  const startedAt = new Date().toISOString();
+  state = {
+    running: true,
+    status: "running",
+    startedAt,
+  };
+
   // Create the edition first so the 202 response carries the editionId
   // immediately; the build then continues in the background.
   const editionManager = new EditionManager();
@@ -111,13 +121,26 @@ export async function startEditionRun(
   const title = isQuick
     ? `NewsGarden Quick — ${today.toISOString().slice(0, 10)}`
     : `NewsGarden — ${today.toISOString().slice(0, 10)}`;
-  const edition = await editionManager.createEdition(title, today);
-  const editionId = edition.editionId;
+  let editionId: string;
+  try {
+    const edition = await editionManager.createEdition(title, today);
+    editionId = edition.editionId;
+  } catch (error) {
+    // Release the reservation so a later run can start.
+    state = {
+      running: false,
+      status: "failed",
+      startedAt,
+      finishedAt: new Date().toISOString(),
+      error: error instanceof Error ? error.message : String(error),
+    };
+    throw error;
+  }
 
   state = {
     running: true,
     status: "running",
-    startedAt: new Date().toISOString(),
+    startedAt,
     editionId,
   };
 
@@ -156,6 +179,12 @@ export async function startEditionRun(
         editionId,
         error: message,
       };
+
+      // Mark the edition itself failed (any pipeline stage), so it
+      // doesn't sit in-progress forever. Best-effort.
+      void new EditionManager()
+        .markEditionFailed(editionId, message)
+        .catch(() => {});
 
       // Persist the failure so the live view can surface it with a Retry.
       eventBus.emit("EDITION_RUN_FAILED", {

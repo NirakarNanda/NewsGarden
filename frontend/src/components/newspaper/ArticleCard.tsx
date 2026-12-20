@@ -1,3 +1,4 @@
+import Link from "next/link";
 import { truncate } from "@/lib/utils";
 import { cx } from "@/lib/utils";
 import type { Article } from "@/types/article";
@@ -33,7 +34,19 @@ export default function ArticleCard({
       <p className="mb-1 text-[10px] font-bold uppercase tracking-[0.2em] text-[#8a6d3b]">
         {article.category}
       </p>
-      <h4 className="font-serif text-lg font-bold leading-snug text-[#221c12]">{article.title}</h4>
+      <h4 className="font-serif text-lg font-bold leading-snug text-[#221c12]">
+        {onOpen ? (
+          <Link
+            href={`/article/${encodeURIComponent(article.articleId)}`}
+            onClick={(e) => e.stopPropagation()}
+            className="focus:outline-none focus-visible:underline"
+          >
+            {article.title}
+          </Link>
+        ) : (
+          article.title
+        )}
+      </h4>
       {article.imageUrl && (
         <figure className="mt-3 overflow-hidden rounded-sm border border-[#221c12]/15">
           <SafeImage src={article.imageUrl} alt={article.title} aspect="aspect-[16/10]" />

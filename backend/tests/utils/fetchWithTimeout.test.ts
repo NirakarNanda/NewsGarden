@@ -1,6 +1,9 @@
 import { describe, expect, it, vi } from "vitest";
 
-import { fetchWithTimeout } from "../../src/engine/utils/fetchWithTimeout.js";
+import {
+  fetchTextWithTimeout,
+  fetchWithTimeout,
+} from "../../src/engine/utils/fetchWithTimeout.js";
 
 describe("fetchWithTimeout", () => {
 
@@ -81,6 +84,37 @@ describe("fetchWithTimeout", () => {
 
     } finally {
 
+      vi.unstubAllGlobals();
+    }
+  });
+
+  it("fetchTextWithTimeout times out when the body stalls after headers", async () => {
+    // Headers arrive immediately; the body never finishes unless aborted.
+    vi.stubGlobal(
+      "fetch",
+      vi.fn().mockImplementation(
+        (_url: string, init?: RequestInit) =>
+          Promise.resolve(
+            new Response(
+              new ReadableStream({
+                start(controller) {
+                  init?.signal?.addEventListener("abort", () => {
+                    const error = new Error("The operation was aborted.");
+                    error.name = "AbortError";
+                    controller.error(error);
+                  });
+                },
+              })
+            )
+          )
+      )
+    );
+
+    try {
+      await expect(
+        fetchTextWithTimeout("https://example.com", {}, 50)
+      ).rejects.toThrow(/timed out after 50ms/);
+    } finally {
       vi.unstubAllGlobals();
     }
   });

@@ -54,4 +54,23 @@ describe("Semaphore", () => {
 
     expect(peak).toBe(1);
   });
+
+  it("capacity is fully restored after queued waiters drain", async () => {
+    const gate = new Semaphore(1);
+    const work = async () => {
+      const release = await gate.acquire();
+      await new Promise((r) => setTimeout(r, 5));
+      release();
+      release(); // idempotent: double release must not invent capacity
+    };
+    await Promise.all([work(), work(), work()]);
+    // A further acquire must resolve, not deadlock on a leaked slot.
+    const release = await Promise.race([
+      gate.acquire(),
+      new Promise<never>((_, reject) =>
+        setTimeout(() => reject(new Error("deadlock")), 500)
+      ),
+    ]);
+    release();
+  });
 });

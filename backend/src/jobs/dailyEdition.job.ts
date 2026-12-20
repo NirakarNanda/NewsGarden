@@ -4,18 +4,16 @@ import {
 } from "../engine/brain/Scheduler.js";
 
 import {
-  DailyEditionWorkflow,
-} from "../engine/workflows/DailyEditionWorkflow.js";
-
-import {
   SCHEDULES,
 } from "../config/schedules.js";
+
+import {
+  startEditionRun,
+} from "../services/editionRun.service.js";
 
 export interface DailyEditionJobDeps {
 
   scheduler?: Scheduler;
-
-  workflow?: DailyEditionWorkflow;
 
   // 5-field cron. Defaults to the
   // configured daily edition schedule.
@@ -23,12 +21,13 @@ export interface DailyEditionJobDeps {
 }
 
 /*
- * Wires the scheduler to the daily
- * edition workflow.
+ * Wires the scheduler to the daily edition run.
  *
- * The cron comes from config/schedules.ts
- * (DAILY_EDITION_CRON env override) and
- * defaults to 07:00 daily.
+ * Goes through startEditionRun (the same entry point as
+ * POST /api/editions/run) so the scheduled build shares the
+ * one-run-at-a-time guard and the run state the campus UI
+ * polls — previously it ran the workflow directly, so a manual
+ * run could overlap the scheduled one and the UI never saw it.
  */
 export function startDailyEditionJob(
   deps: DailyEditionJobDeps = {}
@@ -38,15 +37,13 @@ export function startDailyEditionJob(
     deps.scheduler ??
     new Scheduler();
 
-  const workflow =
-    deps.workflow ??
-    new DailyEditionWorkflow();
-
   const cron =
     deps.cron ??
     SCHEDULES.dailyEditionCron;
 
-  return scheduler.schedule(
+  try {
+
+    return scheduler.schedule(
     cron,
 
     "daily-edition",
@@ -59,11 +56,13 @@ export function startDailyEditionJob(
 
       try {
 
-        const summary =
-          await workflow.run();
+        const { accepted, state } =
+          await startEditionRun();
 
         console.log(
-          `[dailyEdition.job] Edition ${summary.editionId} finished: ${summary.storiesCompleted.length} stories, ${summary.pageCount} pages, status ${summary.status}.`
+          accepted
+            ? `[dailyEdition.job] Edition run started: ${state.editionId}`
+            : "[dailyEdition.job] Skipped: an edition run is already in progress."
         );
 
       } catch (error) {
@@ -77,5 +76,19 @@ export function startDailyEditionJob(
         );
       }
     }
-  );
+    );
+
+  } catch (error) {
+
+    // A typo'd DAILY_EDITION_CRON must not kill the whole server.
+    console.error(
+      `[dailyEdition.job] Invalid cron "${cron}", daily job disabled:`,
+      error instanceof Error ? error.message : error
+    );
+
+    return {
+      name: "daily-edition",
+      stop() {},
+    };
+  }
 }

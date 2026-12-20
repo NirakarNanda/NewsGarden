@@ -59,12 +59,19 @@ export interface ImageGenerationOptions {
  */
 export class ImageGenerator {
 
-  private provider =
-    process.env.IMAGE_PROVIDER ??
-    "web";
+  // Read at call time, normalized: " Placeholder " must not
+  // silently fall through to the web lookup.
+  private get provider(): string {
+    return (
+      process.env.IMAGE_PROVIDER ?? "web"
+    )
+      .trim()
+      .toLowerCase();
+  }
 
-  private apiKey =
-    process.env.IMAGE_API_KEY;
+  private get apiKey(): string | undefined {
+    return process.env.IMAGE_API_KEY;
+  }
 
   async generateIllustration(
     prompt: string,

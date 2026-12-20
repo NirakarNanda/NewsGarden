@@ -146,6 +146,7 @@ function syncAgentStatesFromEvents(): void {
 
     safeUpdateAgentState(agentId, {
       state: "idle",
+      currentTaskId: undefined,
     });
   };
 
@@ -218,13 +219,20 @@ async function startServer(): Promise<void> {
      */
     if (env.runOnStart) {
 
-      void startEditionRun().then(({ accepted }) => {
-        logger.info(
-          accepted
-            ? "RUN_ON_START: edition run started."
-            : "RUN_ON_START: a run was already in progress."
-        );
-      });
+      void startEditionRun()
+        .then(({ accepted }) => {
+          logger.info(
+            accepted
+              ? "RUN_ON_START: edition run started."
+              : "RUN_ON_START: a run was already in progress."
+          );
+        })
+        .catch((error) => {
+          logger.error(
+            "RUN_ON_START: edition run failed to start",
+            error
+          );
+        });
     }
 
     /*
@@ -232,11 +240,14 @@ async function startServer(): Promise<void> {
      */
     if (
       env.nodeEnv === "production" &&
-      !env.apiKey
+      !env.apiKey &&
+      !env.allowUnauthenticatedMutations
     ) {
-      logger.warn(
-        "API_KEY is empty: the approval routes are unauthenticated. " +
-        "Set API_KEY in production."
+      // Fail closed: a deployed backend without a key would let
+      // anyone approve/publish/delete/run editions.
+      throw new Error(
+        "API_KEY must be set in production (or set " +
+        "ALLOW_UNAUTHENTICATED_MUTATIONS=true for a local-only run)."
       );
     }
 

@@ -28,7 +28,7 @@ let health: AIHealth | null = null;
 function aiModel(): string | undefined {
 
   const provider =
-    process.env.AI_PROVIDER ?? "ollama";
+    (process.env.AI_PROVIDER ?? "ollama").trim().toLowerCase();
 
   if (provider === "openai") {
 
@@ -37,10 +37,10 @@ function aiModel(): string | undefined {
 
   if (provider === "gemini") {
 
-    return process.env.GEMINI_MODEL;
+    return process.env.GEMINI_MODEL?.trim() || "gemini-3.6-flash";
   }
 
-  return process.env.OLLAMA_MODEL;
+  return process.env.OLLAMA_MODEL?.trim() || "qwen3:4b";
 }
 
 function withTimeout<T>(
@@ -68,7 +68,7 @@ function withTimeout<T>(
 export async function checkAIHealth(): Promise<AIHealth> {
 
   const provider =
-    process.env.AI_PROVIDER ?? "ollama";
+    (process.env.AI_PROVIDER ?? "ollama").trim().toLowerCase();
 
   const checkedAt =
     new Date().toISOString();

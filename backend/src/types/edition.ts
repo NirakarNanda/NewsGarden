@@ -14,7 +14,8 @@ export type EditionStatus =
   | "approved"
   | "compiled"
   | "published"
-  | "revision-requested";
+  | "revision-requested"
+  | "failed";
 
 export interface Edition extends EditionProgress {
   title: string;
@@ -33,6 +34,8 @@ export interface Edition extends EditionProgress {
   // True when the edition was built while the AI
   // provider was unreachable (offline fallback).
   aiFallback: boolean;
+
+  failureReason?: string;
 }
 
 // One slot in a page layout: text, image, or both.

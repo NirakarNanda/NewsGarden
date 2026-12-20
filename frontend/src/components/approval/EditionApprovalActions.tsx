@@ -1,6 +1,7 @@
 "use client";
 
 import { useState } from "react";
+import { useRouter } from "next/navigation";
 import { Check, Megaphone, RefreshCcw } from "lucide-react";
 import { ApiError, USE_MOCK, apiPost } from "@/lib/api";
 import { authHeaders, loadApprovalKey, saveApprovalKey } from "@/lib/approvalKey";
@@ -23,20 +24,33 @@ export default function EditionApprovalActions({
   editionId,
   compact = false,
   onStatusChange,
+  initialDone = null,
 }: {
   editionId: string;
   /** Smaller inline variant for list rows. */
   compact?: boolean;
   /** Called whenever the edition's human-gate state changes. */
   onStatusChange?: (state: Exclude<DoneState, null>) => void;
+  /**
+   * Seed from the edition's persisted status (e.g. "approved" after
+   * a page reload) so Publish stays reachable instead of showing
+   * Approve again for an already-decided edition.
+   */
+  initialDone?: DoneState;
 }) {
   const [note, setNote] = useState("");
   const [showNote, setShowNote] = useState(false);
   const [busy, setBusy] = useState(false);
   const [busyLabel, setBusyLabel] = useState("");
-  const [message, setMessage] = useState("");
-  const [done, setDone] = useState<DoneState>(null);
+  const [message, setMessage] = useState(
+    initialDone === "approved" ? "Approved — publish it when ready." : "",
+  );
+  const [done, setDone] = useState<DoneState>(initialDone);
+  const router = useRouter();
   const [needsKey, setNeedsKey] = useState(false);
+  const [pendingAction, setPendingAction] = useState<
+    "approve" | "revise" | "publish" | "approve-publish" | null
+  >(null);
   const [keyInput, setKeyInput] = useState("");
 
   const finish = (state: Exclude<DoneState, null>, msg: string) => {
@@ -45,6 +59,8 @@ export default function EditionApprovalActions({
     setShowNote(false);
     setBusyLabel("");
     onStatusChange?.(state);
+    // Keep duplicate panels / lists in sync with the new status.
+    router.refresh();
   };
 
   /** Human-readable error: the server's message plus a hint per status. */
@@ -119,6 +135,9 @@ export default function EditionApprovalActions({
       setBusyLabel("");
       if (e instanceof ApiError && e.status === 401) {
         setNeedsKey(true);
+        // Retry exactly this action after key entry — previously
+        // Publish silently retried as Approve.
+        setPendingAction(action);
       }
       setMessage(describeError(e));
     } finally {
@@ -131,7 +150,8 @@ export default function EditionApprovalActions({
     saveApprovalKey(key);
     setKeyInput("");
     setNeedsKey(false);
-    void act(showNote ? "revise" : "approve", key);
+    void act(pendingAction ?? (showNote ? "revise" : "approve"), key);
+    setPendingAction(null);
   };
 
   if (done === "revised" || done === "published") {

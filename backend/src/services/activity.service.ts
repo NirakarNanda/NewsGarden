@@ -38,7 +38,8 @@ export async function recordEvent(
 }
 
 export async function listRecent(
-  limit = 50
+  limit = 50,
+  offset = 0
 ): Promise<ActivityEventView[]> {
 
   const safeLimit = Math.min(
@@ -47,7 +48,7 @@ export async function listRecent(
   );
 
   const events =
-    await findRecentActivityEvents(safeLimit);
+    await findRecentActivityEvents(safeLimit, offset);
 
   return events.map(toActivityEventView);
 }

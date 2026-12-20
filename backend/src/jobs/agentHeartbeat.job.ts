@@ -14,6 +14,10 @@ import {
   SCHEDULES,
 } from "../config/schedules.js";
 
+import {
+  getAgentById,
+} from "../repositories/agent.repository.js";
+
 export type HeartbeatAgentState =
   | "idle"
   | "working"
@@ -65,8 +69,10 @@ export function startAgentHeartbeatJob(
 ): AgentHeartbeatJob {
 
   const intervalMs =
-    options.intervalMs ??
-    DEFAULT_INTERVAL_MS;
+    Number.isFinite(options.intervalMs) &&
+    (options.intervalMs as number) >= 1000
+      ? (options.intervalMs as number)
+      : Math.max(DEFAULT_INTERVAL_MS, 1000);
 
   const agentIds =
     options.agentIds ??
@@ -106,6 +112,17 @@ export function startAgentHeartbeatJob(
 
       heartbeat.lastHeartbeatAt =
         now;
+
+      // Reflect the agent's REAL state: previously this map was
+      // never updated, so every agent looked idle and working
+      // agents were marked idle within one heartbeat.
+      const live = getAgentById(agentId);
+
+      if (live) {
+
+        heartbeat.state =
+          live.state as HeartbeatAgentState;
+      }
 
       if (
         heartbeat.state ===

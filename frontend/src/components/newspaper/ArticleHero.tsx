@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, useState } from "react";
+import Link from "next/link";
 import { cx } from "@/lib/utils";
 import type { Article } from "@/types/article";
 
@@ -32,7 +33,17 @@ export default function ArticleHero({
         {article.category}
       </p>
       <h2 className="text-balance font-serif text-4xl font-black leading-tight text-[#221c12] md:text-5xl">
-        {article.title}
+        {onOpen ? (
+          <Link
+            href={`/article/${encodeURIComponent(article.articleId)}`}
+            onClick={(e) => e.stopPropagation()}
+            className="focus:outline-none focus-visible:underline"
+          >
+            {article.title}
+          </Link>
+        ) : (
+          article.title
+        )}
       </h2>
       <p className="mt-3 text-xs uppercase tracking-widest text-[#221c12]/50">
         {article.source}
@@ -56,7 +67,7 @@ export default function ArticleHero({
             {/* eslint-disable-next-line @next/next/no-img-element */}
             <img
               src={article.imageUrl}
-              alt=""
+              alt={article.title}
               onError={() => setImgBroken(true)}
               className="aspect-[16/9] w-full object-cover"
             />

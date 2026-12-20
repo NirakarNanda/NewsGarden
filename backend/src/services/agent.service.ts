@@ -35,23 +35,30 @@ const brain = new BrainAgent();
  * Canonical task types, mirroring the
  * shared package's TASK_TYPES.
  */
-const VALID_TASK_TYPES = new Set([
-  "discover-tech-news",
-  "discover-science-news",
-  "discover-culture-news",
-  "discover-history-news",
-  "discover-nature-news",
-  "research-story",
-  "write-article",
-  "edit-article",
-  "write-headline",
-  "generate-illustration",
-  "generate-image",
-  "layout-page",
-  "layout-edition",
-  "fact-check",
-  "quality-review",
-]);
+/*
+ * Agent -> the only task type it may be dispatched with.
+ * Without pairing, any caller could e.g. run layout-edition on
+ * a published edition or rewrite articles via the writer agent.
+ * (Newspaper compilation stays on its dedicated edition route.)
+ */
+const AGENT_TASK_TYPES: Record<string, string> = {
+  "tech-news-agent": "discover-tech-news",
+  "science-news-agent": "discover-science-news",
+  "culture-agent": "discover-culture-news",
+  "history-agent": "discover-history-news",
+  "nature-agent": "discover-nature-news",
+  "article-writer-agent": "write-article",
+  "editor-agent": "edit-article",
+  "headline-agent": "write-headline",
+  "illustration-agent": "generate-illustration",
+  "image-agent": "generate-image",
+  "fact-check-agent": "fact-check",
+  "quality-agent": "quality-review",
+  "page-layout-agent": "layout-page",
+  "edition-layout-agent": "layout-edition",
+};
+
+const VALID_TASK_TYPES = new Set(Object.values(AGENT_TASK_TYPES));
 
 export interface DispatchResult {
   taskId: string;
@@ -82,6 +89,24 @@ export async function dispatchAgentTask(
   if (!isNonEmptyString(type) || !VALID_TASK_TYPES.has(type)) {
     throw AppError.badRequest(
       `Unknown task type: ${type}. Valid types: ${[...VALID_TASK_TYPES].join(", ")}`
+    );
+  }
+
+  if (AGENT_TASK_TYPES[agentId] !== type) {
+    throw AppError.badRequest(
+      `Agent ${agentId} cannot run task type ${type}; it runs ${AGENT_TASK_TYPES[agentId] ?? "no dispatchable task"}`
+    );
+  }
+
+  if (
+    input !== undefined &&
+    (typeof input !== "object" ||
+      input === null ||
+      Array.isArray(input) ||
+      JSON.stringify(input).length > 100_000)
+  ) {
+    throw AppError.badRequest(
+      "Task input must be a JSON object under 100KB"
     );
   }
 

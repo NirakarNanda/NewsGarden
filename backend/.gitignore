@@ -1,10 +1,11 @@
 # Dependencies
 node_modules/
 
-# Environment
-.env
-.env.local
-.env.*.local
+# Environment (keep the example, never real secrets)
+.env*
+!.env.example
+*.pem
+*.key
 
 # Builds
 dist/

@@ -48,8 +48,13 @@ export function normalizeUrl(
     parsed.search =
       params.toString();
 
+    // Lowercase scheme/host only: paths and query values can be
+    // case-sensitive and must not false-dedupe.
+    parsed.protocol = parsed.protocol.toLowerCase();
+    parsed.hostname = parsed.hostname.toLowerCase();
+
     let normalized =
-      parsed.toString().toLowerCase();
+      parsed.toString();
 
     if (
       normalized.endsWith("/") &&
@@ -103,7 +108,7 @@ export class SourceMemory {
 
       const existing =
         await Article.findOne({
-          url,
+          url: { $in: [url, key] },
         }).select("_id");
 
       if (existing) {

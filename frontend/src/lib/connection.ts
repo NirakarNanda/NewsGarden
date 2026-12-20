@@ -43,6 +43,9 @@ function compute(): ConnectionState {
   }
   if (bad > 0 && ok === 0) return "offline";
   if (bad > 0) return "degraded";
+  // Nothing has reported (yet, or everything went stale): do not
+  // claim LIVE.
+  if (ok === 0) return "offline";
   return "live";
 }
 
@@ -54,6 +57,12 @@ function emit(): void {
     current = next;
     subscribers.forEach((fn) => fn());
   }
+}
+
+// Recompute periodically so stale reports expire even when no
+// new report arrives (previously LIVE could pin forever).
+if (typeof window !== "undefined") {
+  setInterval(emit, 10_000);
 }
 
 /** A poller reports each tick: true when its endpoint answered, false on error. */

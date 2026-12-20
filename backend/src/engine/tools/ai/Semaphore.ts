@@ -11,17 +11,21 @@ export class Semaphore {
 
   private available: number;
 
+  private readonly max: number;
+
   private readonly waiters: Array<
     () => void
   > = [];
 
   constructor(maxConcurrent: number) {
 
-    this.available =
+    this.max =
       Number.isFinite(maxConcurrent) &&
       maxConcurrent > 0
         ? Math.floor(maxConcurrent)
         : 1;
+
+    this.available = this.max;
   }
 
   async acquire(): Promise<() => void> {
@@ -30,20 +34,38 @@ export class Semaphore {
 
       this.available -= 1;
 
-      return () => this.release();
+      return this.makeRelease();
     }
 
     return new Promise<() => void>(
       (resolve) => {
 
+        // Slot is handed over by release(): available stays
+        // decremented. (Previously the waiter decremented again,
+        // leaking one slot per queued waiter until deadlock.)
         this.waiters.push(() => {
 
-          this.available -= 1;
-
-          resolve(() => this.release());
+          resolve(this.makeRelease());
         });
       }
     );
+  }
+
+  private makeRelease(): () => void {
+
+    let released = false;
+
+    return () => {
+
+      if (released) {
+
+        return;
+      }
+
+      released = true;
+
+      this.release();
+    };
   }
 
   private release(): void {
@@ -54,7 +76,7 @@ export class Semaphore {
 
       waiter();
 
-    } else {
+    } else if (this.available < this.max) {
 
       this.available += 1;
     }

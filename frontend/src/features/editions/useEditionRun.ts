@@ -37,37 +37,52 @@ async function fetchRunState(): Promise<EditionRunState> {
   return raw.data ?? IDLE;
 }
 
+/*
+ * Shared run-state poller: sidebar, footer halves and the
+ * production board all subscribe; previously each polled
+ * GET /api/editions/run every 15s independently.
+ */
+let sharedState: EditionRunState = IDLE;
+const sharedSubscribers = new Set<(s: EditionRunState) => void>();
+let sharedTimer: ReturnType<typeof setInterval> | null = null;
+
+function publishShared(next: EditionRunState) {
+  sharedState = next;
+  sharedSubscribers.forEach((fn) => fn(next));
+}
+
+async function tickShared() {
+  try {
+    publishShared(await fetchRunState());
+  } catch {
+    // Unreachable backend: keep last state; connection pill signals it.
+  }
+}
+
 export function useEditionRun() {
-  const [runState, setRunState] = useState<EditionRunState>(IDLE);
+  const [runState, setRunState] = useState<EditionRunState>(sharedState);
   const [starting, setStarting] = useState(false);
 
   useEffect(() => {
     if (USE_MOCK) return;
-    let alive = true;
-    const tick = async () => {
-      try {
-        const next = await fetchRunState();
-        if (alive) setRunState(next);
-      } catch {
-        // Unreachable backend: leave the last state; the global
-        // connection pill already signals the outage.
-      }
-    };
-    void tick();
-    const id = setInterval(tick, POLL_MS);
+    sharedSubscribers.add(setRunState);
+    setRunState(sharedState);
+    if (sharedTimer === null) {
+      void tickShared();
+      sharedTimer = setInterval(tickShared, POLL_MS);
+    }
     return () => {
-      alive = false;
-      clearInterval(id);
+      sharedSubscribers.delete(setRunState);
+      if (sharedSubscribers.size === 0 && sharedTimer !== null) {
+        clearInterval(sharedTimer);
+        sharedTimer = null;
+      }
     };
   }, []);
 
   const refresh = useCallback(async () => {
     if (USE_MOCK) return;
-    try {
-      setRunState(await fetchRunState());
-    } catch {
-      /* keep last state */
-    }
+    await tickShared();
   }, []);
 
   const startRun = useCallback(

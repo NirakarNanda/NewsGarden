@@ -3,6 +3,7 @@ import {
   describe,
   expect,
   it,
+  vi,
 } from "vitest";
 
 import {
@@ -110,5 +111,46 @@ describe("Scheduler", () => {
     ).toThrow();
 
     expect(scheduler.jobCount()).toBe(0);
+  });
+
+  it("parseCron rejects out-of-range values instead of never firing", () => {
+    expect(() => parseCron("0 25 * * *")).toThrow();
+    expect(() => parseCron("60 7 * * *")).toThrow();
+    expect(() => parseCron("0 7 32 * *")).toThrow();
+    expect(() => parseCron("0 7 * 13 *")).toThrow();
+    expect(() => parseCron("0 7 * * 8")).toThrow();
+  });
+
+  it("day-of-week 7 means Sunday", () => {
+    const sunday = new Date(2026, 11, 20, 7, 0); // 2026-12-20 is a Sunday
+    expect(sunday.getDay()).toBe(0);
+    expect(cronMatches(parseCron("0 7 * * 7"), sunday)).toBe(true);
+    expect(cronMatches(parseCron("0 7 * * 0"), sunday)).toBe(true);
+  });
+
+  it("restricted day-of-month and day-of-week use OR semantics", () => {
+    // Monday 2026-12-21: dom=21 (no match for 1), dow=Monday (match).
+    const monday = new Date(2026, 11, 21, 7, 0);
+    expect(cronMatches(parseCron("0 7 1 * 1"), monday)).toBe(true);
+    // Tuesday 2026-12-22 matches neither.
+    const tuesday = new Date(2026, 11, 22, 7, 0);
+    expect(cronMatches(parseCron("0 7 1 * 1"), tuesday)).toBe(false);
+  });
+
+  it("a stopped job does not fire while another job remains", () => {
+    vi.useFakeTimers();
+    try {
+      const scheduler = makeScheduler();
+      const stopped = vi.fn();
+      const kept = vi.fn();
+      const job = scheduler.schedule("* * * * *", "stopped", stopped);
+      scheduler.schedule("* * * * *", "kept", kept);
+      job.stop();
+      vi.advanceTimersByTime(61_000);
+      expect(stopped).not.toHaveBeenCalled();
+      expect(kept).toHaveBeenCalled();
+    } finally {
+      vi.useRealTimers();
+    }
   });
 });

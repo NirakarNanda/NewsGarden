@@ -38,19 +38,27 @@ function parseField(
     step: number
   ) => {
 
+    // Out-of-range values are a config error, not something to
+    // silently drop: "0 25 * * *" used to schedule a job that
+    // could never fire, with no error anywhere.
+    if (
+      from < min ||
+      to > max ||
+      from > to
+    ) {
+
+      throw new Error(
+        `Invalid cron value ${from}-${to} (allowed ${min}-${max})`
+      );
+    }
+
     for (
       let v = from;
       v <= to;
       v += step
     ) {
 
-      if (
-        v >= min &&
-        v <= max
-      ) {
-
-        values.add(v);
-      }
+      values.add(v);
     }
   };
 
@@ -190,11 +198,14 @@ export function parseCron(
       12
     ),
 
-    dayOfWeek: parseField(
-      dayOfWeek,
-      0,
-      6
-    ),
+    // 7 is Sunday in many cron dialects; normalize it to 0.
+    dayOfWeek: [
+      ...new Set(
+        parseField(dayOfWeek, 0, 7).map(
+          (d) => d % 7
+        )
+      ),
+    ].sort((a, b) => a - b),
   };
 }
 
@@ -203,14 +214,29 @@ export function cronMatches(
   date: Date
 ): boolean {
 
-  // Sunday is 0; some crons use 7.
-  const dow =
-    date.getDay() % 7;
+  const domMatches =
+    parts.dayOfMonth.includes(
+      date.getDate()
+    );
 
-  const dowAlt =
-    date.getDay() === 0
-      ? 7
-      : date.getDay();
+  const dowMatches =
+    parts.dayOfWeek.includes(
+      date.getDay()
+    );
+
+  // Standard cron semantics: when BOTH day-of-month and
+  // day-of-week are restricted, either one matching fires the
+  // job. When only one is restricted, that one must match.
+  const domRestricted =
+    parts.dayOfMonth.length < 31;
+
+  const dowRestricted =
+    parts.dayOfWeek.length < 7;
+
+  const dayMatches =
+    domRestricted && dowRestricted
+      ? domMatches || dowMatches
+      : domMatches && dowMatches;
 
   return (
 
@@ -222,20 +248,11 @@ export function cronMatches(
       date.getHours()
     ) &&
 
-    parts.dayOfMonth.includes(
-      date.getDate()
-    ) &&
+    dayMatches &&
 
     parts.month.includes(
       date.getMonth() + 1
-    ) &&
-
-    (parts.dayOfWeek.includes(
-      dow
-    ) ||
-      parts.dayOfWeek.includes(
-        dowAlt
-      ))
+    )
   );
 }
 
@@ -283,6 +300,13 @@ export class Scheduler {
         this.jobs =
           this.jobs.filter(
             (j) => j !== job
+          );
+
+        // Remove THIS job's ticker too: previously a stopped job
+        // kept firing as long as any other job remained.
+        this.tickers =
+          this.tickers.filter(
+            (fn) => fn !== tick
           );
 
         if (

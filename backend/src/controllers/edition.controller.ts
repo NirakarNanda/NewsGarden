@@ -27,7 +27,14 @@ export async function listEditions(
 
     const limit = parsePositiveInt(req.query.limit, 20, 100);
 
-    const editions = await listEditionsService(limit);
+    const offset = parsePositiveInt(req.query.offset, 0, 100000);
+
+    const status =
+      typeof req.query.status === "string"
+        ? req.query.status
+        : undefined;
+
+    const editions = await listEditionsService(limit, offset, status);
 
     res.status(200).json({
       success: true,

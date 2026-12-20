@@ -6,7 +6,8 @@ export type EditionStatus =
   | "approved"
   | "compiled"
   | "published"
-  | "revision-requested";
+  | "revision-requested"
+  | "failed";
 
 // Pipeline stages an edition moves through, in order.
 // Shared by the backend (stage tracking) and the frontend (progress UI).
@@ -44,6 +45,8 @@ export interface Edition {
   // was unreachable (offline fallback content). The UI
   // must label such editions visibly.
   aiFallback: boolean;
+
+  failureReason?: string;
 }
 
 // Progress summary the campus UI renders. currentStage indexes

@@ -19,7 +19,8 @@ export interface IEdition
     | "approved"
     | "compiled"
     | "published"
-    | "revision-requested";
+    | "revision-requested"
+    | "failed";
 
   pageIds: string[];
 
@@ -31,6 +32,8 @@ export interface IEdition
 
   // True when built while the AI provider was unreachable.
   aiFallback: boolean;
+
+  failureReason?: string;
 }
 
 const editionSchema =
@@ -93,6 +96,10 @@ const editionSchema =
       aiFallback: {
         type: Boolean,
         default: false,
+      },
+
+      failureReason: {
+        type: String,
       },
     },
     {

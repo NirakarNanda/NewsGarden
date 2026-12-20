@@ -38,11 +38,14 @@ export async function findEditionById(
 }
 
 export async function listEditions(
-  limit: number
+  limit: number,
+  offset = 0,
+  status?: string
 ) {
 
-  return Edition.find()
+  return Edition.find(status ? { status } : {})
     .sort({ date: -1 })
+    .skip(Math.max(offset, 0))
     .limit(limit)
     .lean();
 }

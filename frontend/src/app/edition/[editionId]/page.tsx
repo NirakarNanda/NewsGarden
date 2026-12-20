@@ -64,14 +64,14 @@ export default async function EditionPage({ params }: Params) {
         <NewsroomNav active="/newsroom/editions" />
         <ErrorState
           title="Couldn't load this edition"
-          detail="The backend didn't respond. Start it with `npm run dev` in backend/ and try again."
+          detail="The backend didn't respond. Start everything with `npm run dev` from the repo root and try again."
           backHref="/newsroom/editions"
         />
       </div>
     );
   }
 
-  if (edition.status !== "published" && edition.status !== "compiled") {
+  if (edition.status !== "published") {
     const byId = new Map(edition.articles.map((a) => [str(a.articleId), toArticle(a)]));
     const rawPages = [...(edition.pages ?? [])].sort((a, b) => a.pageNumber - b.pageNumber);
     const pages: Article[][] = rawPages.map((page) =>
@@ -80,21 +80,40 @@ export default async function EditionPage({ params }: Params) {
         .filter((a): a is Article => a !== undefined),
     );
     const isInReview = edition.status === "in-review";
+    // Compiled (pages assembled) and approved editions still need
+    // the human gate: previously both rendered as read-only dead
+    // ends with no way to publish from the UI after a reload.
+    const needsGate =
+      isInReview || edition.status === "compiled" || edition.status === "approved";
 
     return (
       <div className="min-h-screen bg-[#0b0f1a]">
         <NewsroomNav active="/newsroom/editions" />
         {/* Sticky action bar for the human approval gate. */}
-        {isInReview && (
+        {needsGate && (
           <div className="sticky top-0 z-30 border-b border-amber-300/20 bg-[#141b29]/95 backdrop-blur">
             <div className="mx-auto flex max-w-6xl flex-wrap items-center gap-3 px-4 py-3 md:px-6">
               <div className="mr-auto">
-                <p className="text-sm font-medium text-amber-200">Draft, not published</p>
+                <p className="text-sm font-medium text-amber-200">
+                  {edition.status === "approved"
+                    ? "Approved, not published yet"
+                    : edition.status === "compiled"
+                      ? "Newspaper assembled, not published yet"
+                      : "Draft, not published"}
+                </p>
                 <p className="text-xs text-[#8f97b8]">
-                  Approve each page below, then create the full newspaper.
+                  {edition.status === "approved"
+                    ? "Publish when you are ready — nothing goes live without this click."
+                    : edition.status === "compiled"
+                      ? "Approve the edition, then publish."
+                      : "Approve each page below, then create the full newspaper."}
                 </p>
               </div>
-              <EditionApprovalActions editionId={edition.editionId} compact />
+              <EditionApprovalActions
+                editionId={edition.editionId}
+                compact
+                initialDone={edition.status === "approved" ? "approved" : null}
+              />
             </div>
           </div>
         )}
@@ -138,9 +157,12 @@ export default async function EditionPage({ params }: Params) {
               This edition has no pages yet — it may still be building.
             </p>
           )}
-          {isInReview && (
+          {needsGate && (
             <div className="mt-8">
-              <EditionApprovalActions editionId={edition.editionId} />
+              <EditionApprovalActions
+                editionId={edition.editionId}
+                initialDone={edition.status === "approved" ? "approved" : null}
+              />
             </div>
           )}
         </main>

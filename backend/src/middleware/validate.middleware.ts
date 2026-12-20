@@ -57,19 +57,32 @@ export const articleListQuery = paginationQuery(200).extend({
   source: z.string().max(200).optional(),
 });
 
-export const editionListQuery = paginationQuery(100);
+export const editionListQuery = paginationQuery(100).extend({
+  status: z
+    .enum([
+      "draft",
+      "in-progress",
+      "in-review",
+      "approved",
+      "compiled",
+      "published",
+      "revision-requested",
+      "failed",
+    ])
+    .optional(),
+});
 
 export const activityListQuery = paginationQuery(200);
 
 /*
  * POST /api/editions/run body. All fields optional:
- * - maxArticles: cap the stories produced (1-8)
+ * - maxArticles: cap the stories produced (1-24; full run defaults to 20)
  * - articlesPerPage: stories per laid-out page (1-8)
  * - mode: "quick" builds 4 stories on a single page
  */
 export const editionRunBody = z
   .object({
-    maxArticles: z.number().int().min(1).max(8).optional(),
+    maxArticles: z.number().int().min(1).max(24).optional(),
     articlesPerPage: z.number().int().min(1).max(8).optional(),
     mode: z.literal("quick").optional(),
   })

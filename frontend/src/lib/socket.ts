@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useRef } from "react";
-import { USE_MOCK, apiGet, str, unwrapList } from "@/lib/api";
+import { API_URL, USE_MOCK, apiGet, str, unwrapList } from "@/lib/api";
 import { reportChannel } from "@/lib/connection";
 
 /**
@@ -147,7 +147,9 @@ async function fallbackPoll() {
   fallbackInFlight = true;
   try {
     const rows = unwrapList(await apiGet<unknown>("/api/activity"), "activity");
-    for (const r of rows) {
+    // /api/activity is newest-first; dispatch oldest-first so
+    // listeners see events in chronological order.
+    for (const r of [...rows].reverse()) {
       const id = str(r.eventId ?? r.id);
       if (!id || seen.has(id)) continue;
       remember(id);
@@ -189,7 +191,8 @@ function ensureStream() {
     return;
   }
 
-  const es = new EventSource("/api/events");
+  // Honor the same API base as REST calls (NEXT_PUBLIC_API_URL override).
+  const es = new EventSource(`${API_URL}/api/events`);
   source = es;
 
   es.onopen = () => {

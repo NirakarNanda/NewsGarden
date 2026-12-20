@@ -10,6 +10,9 @@ const MAP: Record<string, { tone: BadgeTone; label: string }> = {
   changes_requested: { tone: "red", label: "Revision requested" },
   draft: { tone: "default", label: "Draft" },
   in_progress: { tone: "default", label: "In progress" },
+  in_review: { tone: "amber", label: "Awaiting approval" },
+  compiled: { tone: "amber", label: "Assembled, not published" },
+  failed: { tone: "red", label: "Failed" },
 };
 
 export default function ApprovalStatus({ status }: { status: string }) {

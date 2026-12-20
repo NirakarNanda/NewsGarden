@@ -19,7 +19,7 @@ export class AIService {
   constructor() {
 
     const provider =
-      process.env.AI_PROVIDER ?? "ollama";
+      (process.env.AI_PROVIDER ?? "ollama").trim().toLowerCase();
 
     if (provider === "gemini") {
 

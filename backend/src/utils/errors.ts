@@ -108,6 +108,38 @@ export function toErrorResponse(
   body: ErrorResponseBody;
 } {
 
+  // Express body-parser errors carry a status (400 malformed
+  // JSON, 413 payload too large): surface it, not a bare 500.
+  const bodyParserStatus =
+    typeof error === "object" &&
+    error !== null &&
+    "status" in error &&
+    typeof (error as { status: unknown }).status === "number"
+      ? (error as { status: number }).status
+      : null;
+
+  if (
+    bodyParserStatus !== null &&
+    bodyParserStatus >= 400 &&
+    bodyParserStatus < 500
+  ) {
+
+    return {
+
+      statusCode: bodyParserStatus,
+
+      body: {
+
+        success: false,
+
+        error:
+          bodyParserStatus === 413
+            ? "Request body too large"
+            : "Malformed request body",
+      },
+    };
+  }
+
   if (error instanceof AppError) {
 
     return {

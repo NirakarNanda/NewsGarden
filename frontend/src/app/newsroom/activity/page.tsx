@@ -1,4 +1,6 @@
 import { fetchActivity } from "@/features/activity/activityApi";
+import { USE_MOCK } from "@/lib/api";
+import { mockActivity } from "@/features/mock";
 import { timeAgo } from "@/lib/utils";
 import { EmptyState, ErrorState } from "@/components/ui/DataState";
 import NewsroomNav from "@/components/layout/NewsroomNav";
@@ -9,10 +11,14 @@ export const metadata = { title: "Activity — NewsGarden" };
 
 export default async function ActivityPage() {
   let items: Awaited<ReturnType<typeof fetchActivity>> | null = null;
-  try {
-    items = await fetchActivity();
-  } catch {
-    items = null;
+  if (USE_MOCK) {
+    items = mockActivity();
+  } else {
+    try {
+      items = await fetchActivity();
+    } catch {
+      items = null;
+    }
   }
 
   return (
@@ -26,7 +32,7 @@ export default async function ActivityPage() {
           <div className="mt-8 rounded-lg border border-white/10 bg-white/[0.02] p-6">
             <ErrorState
               title="Couldn't load activity"
-              detail="The backend didn't respond. Start it with `npm run dev` in backend/ and try again."
+              detail="The backend didn't respond. Start everything with `npm run dev` from the repo root and try again."
               backHref="/newsroom"
             />
           </div>

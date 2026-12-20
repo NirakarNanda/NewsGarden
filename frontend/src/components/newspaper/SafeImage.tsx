@@ -1,6 +1,6 @@
 "use client";
 
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { ImageOff } from "lucide-react";
 import { cx } from "@/lib/utils";
 
@@ -21,6 +21,11 @@ export default function SafeImage({
   aspect?: string;
 }) {
   const [failed, setFailed] = useState(false);
+
+  // A new src gets a fresh chance (page flips reuse the component).
+  useEffect(() => {
+    setFailed(false);
+  }, [src]);
 
   if (!src || failed) {
     return (

@@ -5,10 +5,17 @@
  * the backend lives on another origin. Server-side, fall back to the
  * internal backend URL when no override is set.
  */
+function normalizeBase(raw: string | undefined): string {
+  // Empty string and trailing slashes must not produce "//api/..."
+  // or silently bypass the same-origin proxy.
+  return (raw ?? "").trim().replace(/\/+$/, "");
+}
+
 export const API_URL =
-  process.env.NEXT_PUBLIC_API_URL ??
+  normalizeBase(process.env.NEXT_PUBLIC_API_URL) ||
   (typeof window === "undefined"
-    ? (process.env.BACKEND_INTERNAL_URL ?? "http://localhost:4000")
+    ? normalizeBase(process.env.BACKEND_INTERNAL_URL) ||
+      "http://localhost:4000"
     : "");
 export const USE_MOCK = process.env.NEXT_PUBLIC_USE_MOCK === "true";
 

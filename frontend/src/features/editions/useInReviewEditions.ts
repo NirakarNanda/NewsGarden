@@ -22,7 +22,7 @@ function normalize(r: Record<string, unknown>): InReviewEdition | null {
 }
 
 async function fetchInReview(): Promise<InReviewEdition[]> {
-  const rows = unwrapList(await apiGet<unknown>("/api/editions?limit=50"), "editions");
+  const rows = unwrapList(await apiGet<unknown>("/api/editions?status=in-review&limit=50"), "editions");
   return rows
     .map((r) => normalize(r as Record<string, unknown>))
     .filter((e): e is InReviewEdition => e !== null && e.status === "in-review");

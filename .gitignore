@@ -7,10 +7,11 @@ build/
 .next/
 out/
 
-# Environment
-.env
-.env.local
-.env.*.local
+# Environment (keep the example, never real secrets)
+.env*
+!.env.example
+*.pem
+*.key
 
 # Testing
 coverage/

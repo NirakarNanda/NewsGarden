@@ -17,7 +17,9 @@ disasters and markets are out of scope.
 
 ## Quick start
 
-Prerequisites: **Node.js 20**, **npm**, and **MongoDB** (local or Atlas).
+Prerequisites: **Node.js 20.19+** (22 recommended), **npm**, and **MongoDB** (local or Atlas).
+Install from the repo root only — this is an npm-workspaces monorepo with a
+single root `package-lock.json`.
 
 ```sh
 # 1. Install (npm workspaces: shared, backend, frontend)
@@ -49,7 +51,10 @@ press **Run today's edition** on the campus panel (needs the API key if
 | `npm run format`    | Prettier write over the repo                          |
 
 Per-workspace: `npm run <script> --workspace=newsgarden-backend` (or
-`newsgarden-frontend`, `@newsgarden/shared`).
+`newsgarden-frontend`, `@newsgarden/shared`). On a fresh clone, build the
+shared package once first (`npm run build --workspace=@newsgarden/shared`)
+before running a single workspace's dev/typecheck/test — the root scripts
+above do this automatically.
 
 ## Environment variables
 
@@ -59,9 +64,9 @@ secrets):
 | Variable                                  | Default                                | Purpose                                       |
 | ----------------------------------------- | -------------------------------------- | --------------------------------------------- |
 | `PORT`                                    | `4000`                                 | Backend listen port                           |
-| `MONGODB_URI`                             | `mongodb://localhost:27017/newsgarden` | Database (required)                           |
+| `MONGODB_URI`                             | _(none — required, backend refuses to boot without it)_ | Database (local or Atlas SRV URI) |
 | `CORS_ORIGINS`                            | localhost dev origins                  | Comma-separated CORS allowlist                |
-| `API_KEY`                                 | _(empty = open local dev)_             | When set, approval mutations need `x-api-key` |
+| `API_KEY`                                 | _(empty = open local dev)_             | When set, ALL mutating routes need `x-api-key` (approval, edition run/delete/page-approve/compile, agent dispatch) |
 | `AI_PROVIDER`                             | `ollama`                               | `ollama` \| `gemini` \| `openai`              |
 | `OLLAMA_BASE_URL`                         | `http://localhost:11434`               | Ollama host                                   |
 | `OLLAMA_MODEL`                            | `qwen3:4b`                             | Ollama model                                  |
@@ -72,7 +77,10 @@ secrets):
 | `HEARTBEAT_INTERVAL_MS`                   | `15000`                                | Agent liveness interval                       |
 | `AI_MAX_CONCURRENCY`                      | `4`                                    | Max parallel AI calls                         |
 | `ACTIVITY_EVENT_TTL_DAYS`                 | `30` (`0` = keep forever)              | Activity event retention                      |
-| `SMTP_HOST/PORT/USER/PASS/FROM`           | _(empty = console log)_                | Approval notification email (optional)        |
+| `SMTP_HOST/PORT/USER/PASS/FROM`           | _(empty = console log)_                | Approval notification email (optional; also needs `nodemailer`, not a dependency) |
+| `IMAGE_PROVIDER` / `IMAGE_API_KEY`        | `web` (free Wikimedia Commons)         | Leave `IMAGE_PROVIDER` commented out for free images; `placeholder` skips the web lookup |
+| `GEMINI_MODEL`                            | `gemini-3.6-flash`                     | Only for `AI_PROVIDER=gemini`                 |
+| `FRONTEND_URL` / `BACKEND_INTERNAL_URL`   | `http://localhost:3000` / `http://localhost:4000` | CORS fallback / frontend→backend proxy target |
 
 Frontend (`frontend/.env.local`, see `frontend/.env.example`):
 
@@ -87,6 +95,21 @@ Frontend (`frontend/.env.local`, see `frontend/.env.example`):
 - **Gemini**: `AI_PROVIDER=gemini` + `GEMINI_API_KEY` (generous free tier).
 - **OpenAI-compatible**: `AI_PROVIDER=openai` + `AI_BASE_URL`/`AI_API_KEY`/`AI_MODEL`
   — unlocks Groq, OpenRouter (`:free` models), Cerebras, etc.
+
+Free cloud setup (Atlas + Groq) in `backend/.env` — all four lines are
+needed together; `AI_MODEL` alone does nothing:
+
+```ini
+MONGODB_URI=mongodb+srv://<user>:<password>@<cluster>/newsgarden
+AI_PROVIDER=openai
+AI_BASE_URL=https://api.groq.com/openai/v1
+AI_API_KEY=<your free Groq key>
+AI_MODEL=openai/gpt-oss-120b
+# IMAGE_PROVIDER stays commented out = free Wikimedia images
+```
+
+Atlas: also allow your IP under Network Access, or the backend cannot
+connect.
 
 At startup the backend probes the configured provider; `GET /api/health`
 reports `ai.reachable`. If the AI is unreachable, editions are still built
@@ -127,7 +150,7 @@ Base URL `/api` (same-origin through the frontend; direct on `:4000`).
 | GET    | `/api/events`                      | **Server-Sent Events** realtime stream (`?since=` replay, heartbeats)   |
 
 Errors are structured JSON: `{ success: false, error, code, path, requestId }`.
-`/api` is rate-limited (300 req/15 min; approval mutations and edition runs stricter).
+`/api` is rate-limited (300 req/15 min per IP; mutating routes stricter at 60/15 min).
 
 ## Demo mode
 
@@ -144,8 +167,10 @@ docker compose up --build
 ```
 
 - Frontend `:3000` → backend `:4000` → MongoDB `:27017`, all with health checks.
-- `backend/.env` is optional in compose (`required: false`); without it the
-  backend still boots, but set `MONGODB_URI` for real data.
+- Compose uses its own MongoDB by default and publishes ports on
+  `127.0.0.1` only. To use Atlas with compose, set `MONGODB_URI` in your
+  shell (or a root `.env`) before `docker compose up` — a value only in
+  `backend/.env` is overridden by compose.
 - Ollama is expected on the **host** (`OLLAMA_BASE_URL=http://host.docker.internal:11434`
   on Docker Desktop). Or run it in compose: `docker compose --profile ollama up --build`,
   then `OLLAMA_BASE_URL=http://ollama:11434` and `docker compose exec ollama ollama pull qwen3:4b`.

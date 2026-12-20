@@ -3,7 +3,8 @@
 import { useState } from "react";
 import { useRouter } from "next/navigation";
 import { Trash2 } from "lucide-react";
-import { apiDelete } from "@/lib/api";
+import { ApiError, apiDelete } from "@/lib/api";
+import ApprovalKeyPrompt from "@/components/approval/ApprovalKeyPrompt";
 import { authHeaders, loadApprovalKey } from "@/lib/approvalKey";
 
 /**
@@ -15,6 +16,7 @@ export default function DeleteEditionButton({ editionId, title }: { editionId: s
   const [confirming, setConfirming] = useState(false);
   const [deleting, setDeleting] = useState(false);
   const [error, setError] = useState("");
+  const [needsKey, setNeedsKey] = useState(false);
 
   const handleDelete = async () => {
     if (!confirming) {
@@ -28,10 +30,19 @@ export default function DeleteEditionButton({ editionId, title }: { editionId: s
         headers: authHeaders(loadApprovalKey()),
       });
       router.refresh();
-    } catch {
-      setError("Couldn't delete this edition.");
+    } catch (e) {
+      if (e instanceof ApiError && e.status === 401) {
+        setNeedsKey(true);
+        setError("The backend requires an approval key.");
+      } else {
+        setError(
+          e instanceof ApiError && e.serverMessage
+            ? e.serverMessage
+            : "Couldn't delete this edition.",
+        );
+        setConfirming(false);
+      }
       setDeleting(false);
-      setConfirming(false);
     }
   };
 
@@ -40,6 +51,15 @@ export default function DeleteEditionButton({ editionId, title }: { editionId: s
     // without it, clicking delete bubbles up and navigates into the edition.
     <span className="inline-flex items-center gap-2" onClick={(e) => e.stopPropagation()}>
       {error && <span className="text-xs text-red-300">{error}</span>}
+      {needsKey && (
+        <ApprovalKeyPrompt
+          onRetry={() => {
+            setNeedsKey(false);
+            setConfirming(true);
+            void handleDelete();
+          }}
+        />
+      )}
       <button
         type="button"
         onClick={(e) => {

@@ -161,4 +161,28 @@ describe("approval gate integration (real models, in-memory Mongo)", () => {
 
     expect(record).not.toBeNull();
   });
+
+  it("a stale approval cannot publish after re-submission for review", async () => {
+    await createDraftEdition("ed-5");
+    await requestApproval("ed-5");
+    await approveEdition("ed-5", { decidedBy: "integration-test" });
+
+    // Edition is revised/rebuilt and sent back for a fresh decision:
+    // a new pending record exists, the old approval must not publish.
+    await requestApproval("ed-5");
+
+    await expect(publishEdition("ed-5")).rejects.toMatchObject({
+      statusCode: 403,
+    });
+
+    // Approving the new round unlocks publishing again.
+    await approveEdition("ed-5", { decidedBy: "integration-test" });
+    const published = await publishEdition("ed-5");
+    expect(published.status).toBe("published");
+
+    // And publishing twice is a conflict, not a silent success.
+    await expect(publishEdition("ed-5")).rejects.toMatchObject({
+      statusCode: 409,
+    });
+  });
 });

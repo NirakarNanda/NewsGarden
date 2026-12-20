@@ -3,7 +3,8 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import Link from "next/link";
 import { ArrowLeft, RefreshCcw } from "lucide-react";
-import { apiGet, str } from "@/lib/api";
+import { apiGet, apiPost, str } from "@/lib/api";
+import { authHeaders, loadApprovalKey } from "@/lib/approvalKey";
 import { onNewsEvent, type NewsEvent } from "@/lib/socket";
 import NewsroomNav from "@/components/layout/NewsroomNav";
 import NewspaperPage from "@/components/newspaper/NewspaperPage";
@@ -63,7 +64,9 @@ export default function EditionLivePage({ editionId }: { editionId: string }) {
     return onNewsEvent((e: NewsEvent) => {
       const p = (e.payload ?? {}) as Record<string, unknown>;
       const eid = str(p.editionId);
-      if (eid && eid !== editionId) return;
+      // Strict: events without this edition's id are not ours
+      // (agent/system noise, other runs' failures).
+      if (eid !== editionId) return;
 
       const detail = eventDetail(e);
       setEvents((prev) => [
@@ -132,6 +135,61 @@ export default function EditionLivePage({ editionId }: { editionId: string }) {
     });
   }, [editionId]);
 
+  // Initial state: direct load / reload after the build finished
+  // must not sit on "Building" forever waiting for SSE events
+  // that already happened.
+  useEffect(() => {
+    let alive = true;
+    void apiGet<{
+      success: boolean;
+      data: {
+        status?: string;
+        failureReason?: string;
+        pages?: { pageNumber: number; slots?: { articleId?: string }[] }[];
+        articles?: Record<string, unknown>[];
+      };
+    }>(`/api/editions/${encodeURIComponent(editionId)}`)
+      .then((raw) => {
+        if (!alive || !raw?.data) return;
+        const status = str(raw.data.status);
+        if (status === "failed") {
+          setFailed(
+            str(raw.data.failureReason) || "The edition run failed.",
+          );
+        } else if (
+          status === "in-review" ||
+          status === "compiled" ||
+          status === "approved"
+        ) {
+          setInReview(true);
+        } else if (status === "published") {
+          setPublished(true);
+          setInReview(true);
+        }
+        const initialPages = (raw.data.pages ?? []).map((pg) => ({
+          pageNumber: pg.pageNumber,
+          articleIds: (pg.slots ?? [])
+            .map((slot) => str(slot.articleId))
+            .filter(Boolean),
+        }));
+        if (initialPages.length > 0) setPages(initialPages);
+        const initialArticles = new Map<string, Article>();
+        for (const row of raw.data.articles ?? []) {
+          const article = normalizeArticle(row);
+          if (article.articleId) {
+            initialArticles.set(article.articleId, article);
+          }
+        }
+        if (initialArticles.size > 0) setArticles(initialArticles);
+      })
+      .catch(() => {
+        // Live SSE remains the fallback; connection pill shows outage.
+      });
+    return () => {
+      alive = false;
+    };
+  }, [editionId]);
+
   // Auto-scroll the event log.
   useEffect(() => {
     bottomRef.current?.scrollIntoView({ behavior: "smooth", block: "end" });
@@ -153,18 +211,33 @@ export default function EditionLivePage({ editionId }: { editionId: string }) {
   );
 
   const handleRetry = async () => {
-    setFailed(null);
-    setStories(new Map());
-    setPages([]);
-    // Re-run as a quick edition; the backend 409-guards concurrent runs.
+    // Re-run as a quick edition; the backend 409-guards concurrent
+    // runs. Goes through apiPost so the approval key is sent and
+    // HTTP errors (401/409) surface instead of looking like success.
     try {
-      await fetch("/api/editions/run", {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ mode: "quick" }),
-      });
-    } catch {
-      setFailed("Couldn't restart the run.");
+      const raw = await apiPost<{
+        success: boolean;
+        data: { editionId?: string };
+      }>(
+        "/api/editions/run",
+        { mode: "quick" },
+        { headers: authHeaders(loadApprovalKey()) },
+      );
+      setFailed(null);
+      setStories(new Map());
+      setPages([]);
+      // The retry is a NEW edition; this view filters events to the
+      // old id, so move to the new edition's live view.
+      const newId = raw?.data?.editionId;
+      if (newId && newId !== editionId) {
+        window.location.href = `/edition/${encodeURIComponent(newId)}/live`;
+      }
+    } catch (e) {
+      setFailed(
+        e instanceof Error
+          ? `Couldn't restart the run: ${e.message}`
+          : "Couldn't restart the run.",
+      );
     }
   };
 

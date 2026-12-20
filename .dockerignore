@@ -1,0 +1,12 @@
+# Never bake local secrets or build artifacts into images.
+# Dockerfiles COPY whole workspace folders, so without this a real
+# backend/.env (Atlas URI, AI keys) would land in an image layer.
+.git
+**/node_modules
+**/.next
+**/dist
+**/coverage
+**/.env
+**/.env.*
+!**/.env.example
+*.log

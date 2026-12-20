@@ -71,15 +71,23 @@ async function replaySince(
 
   try {
 
-    const query =
-      since && !Number.isNaN(since.getTime())
-        ? { emittedAt: { $gt: since } }
-        : {};
+    const hasSince =
+      since && !Number.isNaN(since.getTime());
 
-    const rows = (await ActivityEvent.find(query)
-      .sort({ emittedAt: 1 })
+    const query = hasSince
+      ? { emittedAt: { $gt: since } }
+      : {};
+
+    // With a cursor: the next events after it, oldest first.
+    // Without one: the LATEST events (newest first from Mongo,
+    // reversed for delivery) — sorting ascending here used to
+    // replay the oldest 50 events in the database forever.
+    const found = (await ActivityEvent.find(query)
+      .sort({ emittedAt: hasSince ? 1 : -1 })
       .limit(REPLAY_LIMIT)
       .lean()) as unknown as ReplayRow[];
+
+    const rows = hasSince ? found : found.reverse();
 
     for (const row of rows) {
 
@@ -200,19 +208,56 @@ router.get("/", async (req: Request, res: Response) => {
 
   req.on("close", cleanup);
 
-  // Replay first, then go live.
+  // Subscribe FIRST and buffer live events while replay runs, so
+  // events emitted during replay are not lost in the gap.
+  const buffered: Array<[string, Record<string, unknown>]> = [];
+
+  let replaying = true;
+
+  const bufferedSend = (
+    name: string,
+    payload: Record<string, unknown>
+  ) => {
+
+    if (replaying) {
+
+      buffered.push([name, payload]);
+
+    } else {
+
+      sendLive(name, payload);
+    }
+  };
+
+  eventBus.onAny(bufferedSend);
+
   const since = await resolveSince(req);
 
   await replaySince(since, res);
 
+  replaying = false;
+
   if (req.closed || res.writableEnded) {
+
+    eventBus.offAny(bufferedSend);
 
     cleanup();
 
     return;
   }
 
+  for (const [name, payload] of buffered) {
+
+    sendLive(name, payload);
+  }
+
+  // Swap the buffering wrapper for the direct sender; cleanup
+  // removes both (offAny on an unregistered fn is a no-op).
+  eventBus.offAny(bufferedSend);
+
   eventBus.onAny(sendLive);
+
+  req.on("close", () => eventBus.offAny(bufferedSend));
 });
 
 export default router;

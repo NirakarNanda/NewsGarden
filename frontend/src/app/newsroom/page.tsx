@@ -1,6 +1,6 @@
 import Link from "next/link";
 import { Activity, ArrowRight, FileText, Users } from "lucide-react";
-import { apiGet, str } from "@/lib/api";
+import { USE_MOCK, apiGet, str } from "@/lib/api";
 import { formatDate } from "@/lib/utils";
 import type { Edition } from "@newsgarden/shared";
 import Badge from "@/components/ui/Badge";
@@ -36,12 +36,25 @@ const CARDS = [
 export default async function NewsroomPage() {
   let latest: Edition | null = null;
   let backendDown = false;
+  if (USE_MOCK) {
+    latest = {
+      editionId: "demo",
+      title: "NewsGarden — Demo Edition",
+      date: new Date().toISOString().slice(0, 10),
+      status: "in-review",
+      pageIds: ["p1", "p2"],
+      articleIds: ["a1", "a2", "a3", "a4"],
+      stagesCompleted: [],
+      aiFallback: false,
+    } as Edition;
+  }
   try {
+    if (USE_MOCK) throw new Error("mock");
     const raw = await apiGet<{ success: boolean; data: unknown }>("/api/editions?limit=1");
     const list = Array.isArray(raw.data) ? (raw.data as Record<string, unknown>[]) : [];
     latest = (list[0] as unknown as Edition | undefined) ?? null;
   } catch {
-    backendDown = true;
+    if (!USE_MOCK) backendDown = true;
   }
 
   return (
@@ -57,7 +70,7 @@ export default async function NewsroomPage() {
           <div className="mt-8 rounded-lg border border-white/10 bg-white/[0.02] p-6">
             <ErrorState
               title="Backend is unreachable"
-              detail="The newsroom pages need the backend. Start it with `npm run dev` in backend/ and reload."
+              detail="The newsroom pages need the backend. Start everything with `npm run dev` from the repo root and reload."
               backHref="/"
             />
           </div>

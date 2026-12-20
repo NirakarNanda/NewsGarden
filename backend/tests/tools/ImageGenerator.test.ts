@@ -38,10 +38,7 @@ function clearImageEnv(): void {
 
 function commonsImageResponse(): Response {
 
-  return {
-    ok: true,
-    status: 200,
-    json: async () => ({
+  const payload = {
       query: {
         pages: [
           {
@@ -71,8 +68,13 @@ function commonsImageResponse(): Response {
           },
         ],
       },
-    }),
-    text: async () => "",
+  };
+
+  return {
+    ok: true,
+    status: 200,
+    json: async () => payload,
+    text: async () => JSON.stringify(payload),
   } as Response;
 }
 
@@ -336,7 +338,7 @@ describe("ImageGenerator web fallback", () => {
         json: async () => ({
           query: { pages: [] },
         }),
-        text: async () => "",
+        text: async () => JSON.stringify({ query: { pages: [] } }),
       }) as Response)
     );
 

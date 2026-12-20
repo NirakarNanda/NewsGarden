@@ -20,6 +20,10 @@ import {
 } from "../../../models/NewspaperPage.js";
 
 import {
+  Edition,
+} from "../../../models/Edition.js";
+
+import {
   generateTextWithRetry,
   extractJson,
   aiProviderName,
@@ -485,11 +489,8 @@ Rules:
     slots: PageSlot[]
   ): Promise<void> {
 
-    // The page model stores slots without
-    // a slot-type field, so ranked display
-    // order (lead first) carries the
-    // ranking. Image URLs ride along for
-    // the frontend.
+    // Ranked display order (lead first) plus the slot type are
+    // both persisted; image URLs ride along for the frontend.
     const byArticleId = new Map(
       ordered.map((a) => [
         a.articleId,
@@ -497,42 +498,44 @@ Rules:
       ])
     );
 
-    try {
+    // Don't create orphan pages for a deleted edition, and never
+    // report success with a phantom pageId: persist errors fail
+    // the layout task so the workflow surfaces them.
+    const editionExists =
+      await Edition.exists({ editionId });
 
-      await NewspaperPage.create({
+    if (!editionExists) {
 
-        pageId,
-
-        editionId,
-
-        pageNumber,
-
-        slots: slots.map(
-          (slot) => ({
-
-            articleId:
-              slot.articleId,
-
-            headline:
-              slot.headline,
-
-            imageUrl:
-              byArticleId.get(
-                slot.articleId
-              )?.imageUrl,
-          })
-        ),
-      });
-
-    } catch (error) {
-
-      console.warn(
-        "[PageLayoutAgent] Could not persist page:",
-
-        error instanceof Error
-          ? error.message
-          : error
+      throw new Error(
+        `Edition not found: ${editionId}`
       );
     }
+
+    await NewspaperPage.create({
+
+      pageId,
+
+      editionId,
+
+      pageNumber,
+
+      slots: slots.map(
+        (slot) => ({
+
+          articleId:
+            slot.articleId,
+
+          headline:
+            slot.headline,
+
+          slot: slot.slot,
+
+          imageUrl:
+            byArticleId.get(
+              slot.articleId
+            )?.imageUrl,
+        })
+      ),
+    });
   }
 }

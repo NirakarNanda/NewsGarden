@@ -142,6 +142,10 @@ describe("TechNewsAgent", () => {
       taskId: "task-1",
     });
 
+    // Workflow builds from articleIds: tech stories must be included.
+    const output = result.output as { articleIds: string[] };
+    expect(output.articleIds).toHaveLength(2);
+
     expect(create).toHaveBeenCalledTimes(2);
 
     expect(create).toHaveBeenCalledWith(
@@ -159,9 +163,9 @@ describe("TechNewsAgent", () => {
     );
 
     findOne.mockImplementation(
-      (query: { url: string }) =>
+      (query: { url: { $in: string[] } }) =>
         Promise.resolve(
-          query.url === "https://example.com/a"
+          query.url.$in.includes("https://example.com/a")
             ? { _id: "existing-id" }
             : null
         )
@@ -183,11 +187,7 @@ describe("TechNewsAgent", () => {
 
     // Dedup check happens per story URL.
     expect(findOne).toHaveBeenCalledWith({
-      url: "https://example.com/a",
-    });
-
-    expect(findOne).toHaveBeenCalledWith({
-      url: "https://example.com/b",
+      url: { $in: ["https://example.com/a", "https://example.com/a"] },
     });
 
     // Only the unseen story is persisted.

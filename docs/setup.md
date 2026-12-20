@@ -2,8 +2,8 @@
 
 ## Requirements
 
-- Node.js 20
-- npm 9+
+- Node.js 20.19+ (22 recommended)
+- npm 10+
 - MongoDB (local `mongod`, a `mongo:7` container, or MongoDB Atlas)
 
 ## Local development
@@ -26,8 +26,9 @@ Useful `backend/.env` knobs for first run:
   waiting for the 07:00 `DAILY_EDITION_CRON` schedule.
 - `AI_PROVIDER=ollama` (default) — fully local, no key. Needs Ollama running
   with a pulled model (`ollama pull qwen3:4b`).
-- `API_KEY=` (empty) — leaves the approval routes open for local dev; set a
-  value to require the `x-api-key` header on approve/revise/publish/run.
+- `API_KEY=` (empty) — leaves mutating routes open for local dev; set a
+  value to require the `x-api-key` header on approval, edition
+  run/delete/compile, and agent dispatch.
 
 The campus UI shows the connection state honestly: `live`, `degraded`,
 `offline`, or `demo` (when `NEXT_PUBLIC_USE_MOCK=true`).
@@ -47,7 +48,7 @@ then `OLLAMA_BASE_URL=http://ollama:11434` in `backend/.env`.
 
 ```sh
 npm run typecheck   # tsc --noEmit in all workspaces
-npm test            # backend 72 + frontend 34 vitest tests
+npm test            # backend + frontend vitest suites
 npm run lint        # ESLint in all workspaces
 npm run build       # production builds
 ```

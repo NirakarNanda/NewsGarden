@@ -30,11 +30,13 @@ export async function recordActivityEvent(
 }
 
 export async function findRecentActivityEvents(
-  limit: number
+  limit: number,
+  offset = 0
 ) {
 
   return ActivityEvent.find()
     .sort({ emittedAt: -1 })
+    .skip(Math.max(offset, 0))
     .limit(limit)
     .lean();
 }

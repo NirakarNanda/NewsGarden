@@ -37,7 +37,8 @@ function okResponse(content: string): Response {
     json: async () => ({
       choices: [{ message: { content } }],
     }),
-    text: async () => "",
+    text: async () =>
+      JSON.stringify({ choices: [{ message: { content } }] }),
   } as Response;
 }
 
@@ -175,7 +176,8 @@ describe("OpenAICompatibleClient", () => {
         json: async () => ({
           error: { message: "model overloaded" },
         }),
-        text: async () => "",
+        text: async () =>
+          JSON.stringify({ error: { message: "model overloaded" } }),
       }) as Response)
     );
 
