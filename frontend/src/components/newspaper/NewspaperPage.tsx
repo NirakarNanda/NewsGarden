@@ -28,7 +28,11 @@ export default function NewspaperPage({
 }) {
   const isFront = pageNumber === 1;
   const [lead, ...rest] = articles;
-  const groups = groupByCategory(rest);
+  // The lead is rendered as the hero only on the front page. On inner
+  // pages it must stay in the grouped list, otherwise the first article
+  // of every inner page silently disappears (a one-article last page
+  // rendered completely blank).
+  const groups = groupByCategory(isFront ? rest : articles);
 
   return (
     <div className="bg-[#f7f2e7] px-6 py-6 text-[#221c12] md:px-10 md:py-8">

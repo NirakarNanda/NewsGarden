@@ -137,7 +137,7 @@ export default function EditionProgress() {
         )}
         {ed?.aiFallback && !demo && (
           <p className="m-0 mt-1 text-[10px] uppercase tracking-[0.18em] text-[#e8b34b]">
-            Built without AI
+            AI fallback used
           </p>
         )}
       </div>

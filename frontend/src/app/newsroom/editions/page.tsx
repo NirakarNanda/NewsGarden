@@ -143,7 +143,7 @@ export default async function EditionsPage() {
                   <div className="flex flex-wrap items-center gap-2">
                     <Badge tone={editionTone(e.status)}>{prettyStatus(e.status)}</Badge>
                     {e.status === "in-review" && <Badge tone="amber">Needs your review</Badge>}
-                    {e.aiFallback && <Badge tone="amber">Built without AI</Badge>}
+                    {e.aiFallback && <Badge tone="amber">AI fallback used</Badge>}
                   </div>
                   <ArrowRight
                     size={16}

@@ -130,7 +130,7 @@ export default async function EditionPage({ params }: Params) {
             <Badge tone={edition.status === "in-review" ? "amber" : "default"}>
               {edition.status.replace("-", " ")}
             </Badge>
-            {edition.aiFallback && <Badge tone="amber">Built without AI</Badge>}
+            {edition.aiFallback && <Badge tone="amber">AI fallback used</Badge>}
           </div>
           <h1 className="mb-6 text-2xl font-semibold text-[#f2f4ff]">{edition.title}</h1>
           {isInReview && rawPages.length > 0 ? (
@@ -192,7 +192,7 @@ export default async function EditionPage({ params }: Params) {
         </Link>
         {edition.aiFallback && (
           <p className="mb-4">
-            <Badge tone="amber">Built without AI — offline build</Badge>
+            <Badge tone="amber">AI fallback used for some stories</Badge>
           </p>
         )}
         <EditionView
